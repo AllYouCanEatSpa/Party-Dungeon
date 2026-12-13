@@ -153,6 +153,10 @@ func _apply_launch_args() -> void:
 			Net.connection_succeeded.connect(func(): Net.set_ready(true), CONNECT_ONE_SHOT)
 	elif LaunchArgs.has("solo"):
 		Game.start_session.call_deferred(LaunchArgs.get_str("level", "playground"))
+	if LaunchArgs.has("shots"):
+		var shot := ShotCam.new()
+		shot.main = self
+		_add(self, shot, "ShotCam")
 	if LaunchArgs.has("scenario"):
 		var smoke := NetSmoke.new()
 		smoke.main = self
@@ -177,6 +181,7 @@ func _on_session_started(level_name: String, seed_value: int) -> void:
 	_use_hero_view()
 	if multiplayer.is_server() and Game.state == &"CROWNING":
 		_clear_world()  # a fresh match: everyone respawns, nothing carries over
+	Art.variant = ""
 	match level_name:
 		"dungeon":
 			var d := DungeonLevel.new()
