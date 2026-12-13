@@ -398,10 +398,10 @@ def tex_grass(n=512, seed=171):
     blot = fbm(n, 2.4, seed)
     blades = fbm(n, 0.6, seed + 1, stretch=(3.0, 1.0))
     blades2 = fbm(n, 0.8, seed + 2, stretch=(1.0, 2.0))
-    v = 0.30 + 0.40 * blot + 0.30 * (blades - 0.5) + 0.18 * (blades2 - 0.5)
-    a = mix(col(0.16, 0.34, 0.14), col(0.52, 0.72, 0.26), np.clip(v, 0, 1)[..., None])
+    v = 0.42 + 0.16 * blot + 0.34 * (blades - 0.5) + 0.2 * (blades2 - 0.5)
+    a = mix(col(0.15, 0.33, 0.13), col(0.42, 0.62, 0.22), np.clip(v, 0, 1)[..., None])
     yellow = smooth(0.62, 0.85, fbm(n, 2.0, seed + 3))
-    a = mix(a, col(0.70, 0.74, 0.30), yellow * 0.35)
+    a = mix(a, col(0.62, 0.68, 0.28), yellow * 0.18)
     flowers = smooth(0.965, 0.985, fbm(n, 0.4, seed + 4)) * smooth(0.4, 0.6, fbm(n, 2.2, seed + 5))
     a = mix(a, col(0.98, 0.95, 0.80), blur(flowers, 0.8).clip(0, 1))
     h = 0.5 * blot + 0.35 * blades + 0.15 * blades2
