@@ -49,7 +49,7 @@ static func texture(tex_name: String) -> Texture2D:
 
 ## A textured world material. `world` maps the texture in world space, so any box
 ## of any size tiles without stretching; pass false for things that move.
-static func mat(kind: StringName, tint: Color = Color.WHITE, world: bool = true, flavour: String = "-") -> StandardMaterial3D:
+static func mat(kind: StringName, tint: Color = Color.WHITE, world: bool = true, flavour: String = "-", tile: float = 0.0) -> StandardMaterial3D:
 	if flavour == "-":
 		flavour = variant
 	var info: Dictionary = KINDS.get(kind, {})
@@ -58,7 +58,7 @@ static func mat(kind: StringName, tint: Color = Color.WHITE, world: bool = true,
 	var tex_name: String = info.tex
 	if info.get("variants", false) and flavour != "":
 		tex_name += "_" + flavour
-	var key := [kind, tint, world, tex_name]
+	var key := [kind, tint, world, tex_name, tile]
 	if _cache.has(key):
 		return _cache[key]
 	var m := StandardMaterial3D.new()
@@ -75,7 +75,7 @@ static func mat(kind: StringName, tint: Color = Color.WHITE, world: bool = true,
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = world
 	m.uv1_triplanar_sharpness = 8.0
-	var s: float = 1.0 / float(info.tile)
+	var s: float = 1.0 / (tile if tile > 0.0 else float(info.tile))
 	m.uv1_scale = Vector3(s, s, s)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_cache[key] = m

@@ -27,6 +27,7 @@ static func kind_for(size: Vector3, color: Color) -> StringName:
 ## Adds a StaticBody3D box. Returns the body (children: 0 = collision, 1 = mesh).
 ## `kind` is an Art texture kind; left empty it is picked from the colour and shape.
 static func box(parent: Node, box_name: String, size: Vector3, pos: Vector3, color: Color = WALL, kind: StringName = &"") -> StaticBody3D:
+	kind = Surfaces.ALIAS.get(String(kind), kind)
 	var body := StaticBody3D.new()
 	body.name = box_name
 	body.position = pos
@@ -128,3 +129,8 @@ static func apply_look(parent: Node, look: Dictionary) -> void:
 	e.ambient_light_energy = look.get("ambient_energy", DAY.ambient_energy)
 	e.fog_light_color = look.get("fog", DAY.fog)
 	e.fog_density = look.get("fog_density", DAY.fog_density)
+
+
+## Daylight for outdoor levels (the playground).
+static func add_outdoor_lighting(parent: Node) -> void:
+	add_default_lighting(parent, DAY)

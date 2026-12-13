@@ -31,12 +31,28 @@ func _ready() -> void:
 	col.position.y = 0.6
 	add_child(col)
 	_build_body()
+	_fade_near_camera()
 	agent = NavigationAgent3D.new()
 	agent.radius = 0.9
 	agent.path_desired_distance = 1.0
 	add_child(agent)
 	net_pos = position
 	NetUtil.add_host_sync(self, [":net_pos", ":net_rot_y"], 0.1)
+
+
+## The beast trails right behind the Heroes and the camera doesn't collide with it (it
+## would bob in and out), so it dither-fades away when the camera gets close instead
+## of filling the screen.
+func _fade_near_camera() -> void:
+	var done := {}
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		var m := (mi as MeshInstance3D).material_override as BaseMaterial3D
+		if m == null or done.has(m):
+			continue
+		done[m] = true
+		m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+		m.distance_fade_min_distance = 1.0
+		m.distance_fade_max_distance = 2.6
 
 
 func _build_body() -> void:
