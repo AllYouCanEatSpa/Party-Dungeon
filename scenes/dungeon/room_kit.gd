@@ -9,6 +9,8 @@ const WALL_T := 0.5
 const DOOR_W := 2.6
 const DOOR_H := 3.0
 const EGG_ZONE_LAYER := 1 << 9
+## Tint for coping stones, plinths and pillar caps (a little darker than the walls)
+const TRIM := Color(0.8, 0.78, 0.86)
 
 const SPECS := [
 	{"id": "start", "tags": ["start"], "cells": Vector2i(3, 3), "doors": [["N", 1], ["E", 1], ["W", 1]], "budget": 0, "floor_sockets": false, "features": ["spawns"], "color": Color(0.5, 0.6, 0.55)},
@@ -132,7 +134,7 @@ static func build(s: Dictionary) -> DungeonRoom:
 	var color: Color = s.get("color", GrayBox.FLOOR)
 
 	var geo := _child(room, room, Node3D.new(), "Geometry")
-	_box(room, geo, "Floor", Vector3(w, 0.5, d), Vector3(0, -0.25, 0), color)
+	_box(room, geo, "Floor", Vector3(w, 0.5, d), Vector3(0, -0.25, 0), color, &"stone_floor")
 	var doors_by_side := {"N": [], "E": [], "S": [], "W": []}
 	for door in s.doors:
 		doors_by_side[door[0]].append(door[1])
@@ -195,12 +197,16 @@ static func _features(room: Node3D, geo: Node3D, s: Dictionary) -> void:
 	var cells: Vector2i = s.cells
 	if feats.has("pillars"):
 		for x in [-1.0, 1.0]:
-			_box(room, geo, "Pillar%d" % int(x), Vector3(0.9, WALL_H, 0.9), Vector3(x * cells.x * CELL * 0.2, WALL_H / 2, 0), GrayBox.WALL)
+			var pp := Vector3(x * cells.x * CELL * 0.2, WALL_H / 2, 0)
+			_box(room, geo, "Pillar%d" % int(x), Vector3(0.9, WALL_H, 0.9), pp, GrayBox.WALL)
+			_pillar_trim(room, geo, "Pillar%d" % int(x), pp, 0.9)
 	if feats.has("pillars_diag"):
 		var k := 0
 		for x in [-1.0, 1.0]:
 			for z in [-1.0, 1.0]:
-				_box(room, geo, "PillarD%d" % k, Vector3(0.8, WALL_H, 0.8), Vector3(x * cells.x * CELL * 0.25, WALL_H / 2, z * cells.y * CELL * 0.25), GrayBox.WALL)
+				var pp := Vector3(x * cells.x * CELL * 0.25, WALL_H / 2, z * cells.y * CELL * 0.25)
+				_box(room, geo, "PillarD%d" % k, Vector3(0.8, WALL_H, 0.8), pp, GrayBox.WALL)
+				_pillar_trim(room, geo, "PillarD%d" % k, pp, 0.8)
 				k += 1
 	if feats.has("crates"):
 		# low cover you can hop over (stays off the middle so paths stay open)
@@ -214,7 +220,14 @@ static func _features(room: Node3D, geo: Node3D, s: Dictionary) -> void:
 					blocked = true  # keep doorways clear for walking and the navmesh
 			if blocked or k >= 3:
 				continue
-			_box(room, geo, "Cover%d" % k, Vector3(1.1, 0.9, 1.1), Vector3(sp.x * cells.x * CELL, 0.45, sp.y * cells.y * CELL), Color(0.5, 0.4, 0.3))
+			var cp := Vector3(sp.x * cells.x * CELL, 0.45, sp.y * cells.y * CELL)
+			_box(room, geo, "Cover%d" % k, Vector3(1.1, 0.9, 1.1), cp, Color.WHITE, &"wood")
+			# iron-bound lid and base so it reads as a heavy crate
+			_deco(room, geo, "Cover%dLid" % k, Vector3(1.18, 0.1, 1.18), cp + Vector3(0, 0.43, 0), &"wood", Art.DARK_WOOD)
+			_deco(room, geo, "Cover%dBase" % k, Vector3(1.18, 0.1, 1.18), cp + Vector3(0, -0.4, 0), &"wood", Art.DARK_WOOD)
+			for cx in [-1.0, 1.0]:
+				for cz in [-1.0, 1.0]:
+					_deco(room, geo, "Cover%dPost%d%d" % [k, int(cx), int(cz)], Vector3(0.14, 0.9, 0.14), cp + Vector3(cx * 0.52, 0, cz * 0.52), &"metal", Art.DARK_IRON)
 			k += 1
 	if feats.has("spawns"):
 		var spawns := _child(room, room, Node3D.new(), "Spawns")
@@ -225,7 +238,7 @@ static func _features(room: Node3D, geo: Node3D, s: Dictionary) -> void:
 	if feats.has("campfire"):
 		var m := Marker3D.new()
 		_child(room, room, m, "Campfire")
-		_box(room, geo, "FirePit", Vector3(1.4, 0.3, 1.4), Vector3(0, 0.15, 0), Color(0.35, 0.3, 0.28))
+		_box(room, geo, "FirePit", Vector3(1.4, 0.3, 1.4), Vector3(0, 0.15, 0), Color.WHITE, &"cobble")
 	if feats.has("gate"):
 		var m := Marker3D.new()
 		m.position = Vector3(0, 0, -cells.y * CELL / 2 + 0.6)
@@ -234,8 +247,10 @@ static func _features(room: Node3D, geo: Node3D, s: Dictionary) -> void:
 		var t := Marker3D.new()
 		t.position = Vector3(0, 0.6, -cells.y * CELL / 2 + 3.0)
 		_child(room, room, t, "Throne")
-		_box(room, geo, "Dais", Vector3(5, 0.6, 3), Vector3(0, 0.3, -cells.y * CELL / 2 + 2.5), Color(0.55, 0.45, 0.6))
-		_box(room, geo, "ThroneSeat", Vector3(1.4, 2.2, 1.0), Vector3(0, 1.7, -cells.y * CELL / 2 + 1.6), Color(0.85, 0.7, 0.3))
+		_box(room, geo, "Dais", Vector3(5, 0.6, 3), Vector3(0, 0.3, -cells.y * CELL / 2 + 2.5), Color(0.55, 0.45, 0.6), &"stone_floor")
+		_deco(room, geo, "DaisStep", Vector3(5.8, 0.3, 3.4), Vector3(0, 0.15, -cells.y * CELL / 2 + 2.7), &"stone_floor", Art.hue_tint(Color(0.55, 0.45, 0.6)))
+		_deco(room, geo, "DaisTrim", Vector3(5.06, 0.1, 3.06), Vector3(0, 0.5, -cells.y * CELL / 2 + 2.5), &"metal", Art.GOLD)
+		_box(room, geo, "ThroneSeat", Vector3(1.4, 2.2, 1.0), Vector3(0, 1.7, -cells.y * CELL / 2 + 1.6), Art.GOLD, &"metal")
 		var arena := _child(room, room, Node3D.new(), "ArenaSockets")
 		for k in 8:
 			var m := Marker3D.new()
@@ -291,6 +306,19 @@ static func _wall_side(room: Node3D, geo: Node3D, side: String, cells: Vector2i,
 				size = Vector3(WALL_T, h, length)
 				pos = Vector3(-w / 2 + WALL_T / 2, y, mid_a)
 		_box(room, geo, "Wall%s%d" % [side, k], size, pos, GrayBox.WALL)
+		# dressing (no collision): a coping stone on top and a plinth at the foot,
+		# both only on the room's own side so neighbouring rooms never overlap
+		var inward := Vector3(0, 0, 1) if side == "N" else (Vector3(0, 0, -1) if side == "S" else (Vector3(-1, 0, 0) if side == "E" else Vector3(1, 0, 0)))
+		var run := Vector3(length, 0, 0) if side in ["N", "S"] else Vector3(0, 0, length)
+		var thick := inward.abs()
+		_deco(room, geo, "Cap%s%d" % [side, k], run + thick * (WALL_T + 0.12) + Vector3(0, 0.22, 0), Vector3(pos.x, WALL_H + 0.11, pos.z) + inward * 0.06, &"stone_floor", TRIM)
+		if seg[2] == 0.0:
+			_deco(room, geo, "Plinth%s%d" % [side, k], run + thick * 0.14 + Vector3(0, 0.34, 0), Vector3(pos.x, 0.17, pos.z) + inward * (WALL_T / 2 + 0.07), &"stone_floor", TRIM)
+		else:
+			# a timber door frame around the opening
+			_deco(room, geo, "Lintel%s%d" % [side, k], run * ((length + 0.7) / length) + thick * 0.18 + Vector3(0, 0.36, 0), Vector3(pos.x, DOOR_H + 0.18, pos.z) + inward * (WALL_T / 2 + 0.09), &"wood", Art.DARK_WOOD)
+			for e in [-1.0, 1.0]:
+				_deco(room, geo, "Post%s%d%d" % [side, k, int(e)], run.normalized() * 0.3 + thick * 0.16 + Vector3(0, DOOR_H, 0), Vector3(pos.x, DOOR_H / 2, pos.z) + run.normalized() * e * (length / 2 + 0.15) + inward * (WALL_T / 2 + 0.08), &"wood", Art.DARK_WOOD)
 		k += 1
 	var _unused := count
 
@@ -302,8 +330,29 @@ static func seal(parent: Node3D, door_pos: Vector3, dir: int) -> StaticBody3D:
 	return GrayBox.box(parent, "Seal", size, door_pos - v * (WALL_T / 2) + Vector3.UP * DOOR_H / 2, GrayBox.WALL)
 
 
-static func _box(room: Node, parent: Node, box_name: String, size: Vector3, pos: Vector3, color: Color) -> void:
-	var body := GrayBox.box(parent, box_name, size, pos, color)
+static func _pillar_trim(room: Node, geo: Node, base_name: String, pos: Vector3, width: float) -> void:
+	_deco(room, geo, base_name + "Base", Vector3(width + 0.3, 0.4, width + 0.3), Vector3(pos.x, 0.2, pos.z), &"stone_floor", TRIM)
+	_deco(room, geo, base_name + "Foot", Vector3(width + 0.14, 0.18, width + 0.14), Vector3(pos.x, 0.49, pos.z), &"stone_floor", TRIM)
+	_deco(room, geo, base_name + "Neck", Vector3(width + 0.14, 0.18, width + 0.14), Vector3(pos.x, WALL_H - 0.47, pos.z), &"stone_floor", TRIM)
+	_deco(room, geo, base_name + "Cap", Vector3(width + 0.34, 0.4, width + 0.34), Vector3(pos.x, WALL_H - 0.18, pos.z), &"stone_floor", TRIM)
+
+
+## A mesh with no collision (trim and dressing), saved with the room.
+static func _deco(room: Node, parent: Node, deco_name: String, size: Vector3, pos: Vector3, kind: StringName, tint: Color = Color.WHITE) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = deco_name
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mi.mesh = mesh
+	mi.position = pos
+	Art.tag(mi, kind, tint)
+	parent.add_child(mi)
+	mi.owner = room
+	return mi
+
+
+static func _box(room: Node, parent: Node, box_name: String, size: Vector3, pos: Vector3, color: Color, kind: StringName = &"") -> void:
+	var body := GrayBox.box(parent, box_name, size, pos, color, kind)
 	body.owner = room
 	for c in body.get_children():
 		c.owner = room

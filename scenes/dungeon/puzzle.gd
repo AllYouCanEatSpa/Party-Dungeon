@@ -60,17 +60,14 @@ func _ready() -> void:
 				lv.index = k
 				lv.position = Vector3((k * 2 - 1) * (w / 2 - 1.2), 0, 0)
 				lv.add_to_group(Pickup.INTERACT_GROUP)
-				GrayBox.box(lv, "Post", Vector3(0.3, 1.0, 0.3), Vector3(0, 0.5, 0), Color(0.4, 0.35, 0.3))
+				GrayBox.box(lv, "Post", Vector3(0.3, 1.0, 0.3), Vector3(0, 0.5, 0), Color.WHITE, &"stone_wall")
+				Art.box(lv, Vector3(0.44, 0.14, 0.44), Vector3(0, 0.07, 0), Art.mat(&"stone_floor", RoomKit.TRIM))
+				Art.box(lv, Vector3(0.4, 0.12, 0.4), Vector3(0, 1.0, 0), Art.mat(&"metal", Art.BRASS, false))
 				lv.handle = Node3D.new()
 				lv.handle.position.y = 1.0
 				lv.add_child(lv.handle)
-				var stick := MeshInstance3D.new()
-				var sm := BoxMesh.new()
-				sm.size = Vector3(0.1, 0.7, 0.1)
-				stick.mesh = sm
-				stick.position.y = 0.35
-				stick.material_override = GrayBox.material(Color(0.9, 0.3, 0.25))
-				lv.handle.add_child(stick)
+				Art.cyl(lv.handle, 0.035, 0.045, 0.7, Vector3(0, 0.35, 0), Art.shiny(Art.STEEL), Vector3.ZERO, 8)
+				Art.ball(lv.handle, 0.11, Vector3(0, 0.72, 0), Art.paint(Color(0.9, 0.2, 0.2), 0.25))
 				lv.handle.rotation.x = -0.6
 				add_child(lv)
 				levers.append(lv)
@@ -93,10 +90,7 @@ func _ready() -> void:
 					(bm as CylinderMesh).height = 0.08
 				mi.mesh = bm
 				mi.position.y = 0.04
-				var mat := StandardMaterial3D.new()
-				mat.albedo_color = Color(0.4, 0.6, 0.85) if kind == Kind.PLATES else Color(0.8, 0.7, 0.4)
-				mat.emission_enabled = true
-				mat.emission = Color.BLACK
+				var mat := Art.live(&"metal", Color(0.45, 0.65, 0.95) if kind == Kind.PLATES else Art.BRASS)
 				mi.material_override = mat
 				p.add_child(mi)
 				_plate_mats.append(mat)
@@ -105,6 +99,7 @@ func _ready() -> void:
 			vault.position = Vector3(0, 0, -d / 2 + 1.4)
 		Kind.LEDGE:
 			var ledge := GrayBox.box(self, "Ledge", Vector3(2.4, LEDGE_HEIGHT, 2.0), Vector3(0, LEDGE_HEIGHT / 2, -d / 2 + 1.5), GrayBox.WALL)
+			Art.box(ledge, Vector3(2.56, 0.16, 2.16), Vector3(0, LEDGE_HEIGHT / 2 - 0.06, 0), Art.mat(&"stone_floor", RoomKit.TRIM))
 			ledge.name = "Ledge"
 			vault.position = Vector3(0, LEDGE_HEIGHT, -d / 2 + 1.5)
 			vault.locked = false  # getting up there is the puzzle

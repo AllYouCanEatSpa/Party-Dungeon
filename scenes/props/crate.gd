@@ -28,8 +28,17 @@ func _ready() -> void:
 	var m := BoxMesh.new()
 	m.size = Vector3.ONE * size
 	mi.mesh = m
-	mi.material_override = Surfaces.material("planks", Color(0.95, 0.75, 0.5), false, size)
+	mi.material_override = Art.mat(&"wood", Color(1.0, 0.9, 0.78), false, "-", size)
 	add_child(mi)
+	# a darker frame along every edge so it reads as a crate, not a block
+	var frame := Art.mat(&"wood", Art.DARK_WOOD, false, "-", size)
+	var t := size * 0.13
+	var h := size / 2 - t / 2 + 0.005
+	for a in [-1.0, 1.0]:
+		for b in [-1.0, 1.0]:
+			Art.box(mi, Vector3(t, size + 0.01, t), Vector3(a * h, 0, b * h), frame)
+			Art.box(mi, Vector3(size + 0.01, t, t), Vector3(0, a * h, b * h), frame)
+			Art.box(mi, Vector3(t, t, size + 0.01), Vector3(a * h, b * h, 0), frame)
 	net_pos = position
 	net_rot = rotation
 	var cfg := SceneReplicationConfig.new()

@@ -28,19 +28,10 @@ func _ready() -> void:
 		_spawn_vel = Vector3(0, 4.0, 0)
 	elif kind == "orb":
 		add_to_group(ORB_GROUP)
-		_mesh = MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.18
-		sm.height = 0.36
-		_mesh.mesh = sm
-		var om := StandardMaterial3D.new()
-		om.albedo_color = Color(0.55, 1.0, 0.85, 0.8)
-		om.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		om.emission_enabled = true
-		om.emission = Color(0.4, 1.0, 0.8)
-		om.emission_energy_multiplier = 2.0
-		_mesh.material_override = om
-		add_child(_mesh)
+		_mesh = Art.ball(self, 0.14, Vector3.ZERO, Art.glow(Color(0.7, 1.0, 0.9), 2.5))
+		Art.ball(_mesh, 0.24, Vector3.ZERO, Art.glow(Color(0.4, 1.0, 0.8), 1.2, 0.35))
+		for k in 2:
+			Art.torus(_mesh, 0.25, 0.28, Vector3.ZERO, Art.glow(Color(0.5, 1.0, 0.85), 1.6, 0.7), Vector3(PI / 2 * k + 0.4, 0, 0.5))
 		_resting = true
 		visible = false
 	elif kind == "gizmo":
@@ -49,20 +40,14 @@ func _ready() -> void:
 		add_child(_mesh)
 		_resting = true
 	else:
-		_mesh = MeshInstance3D.new()
-		var c := CylinderMesh.new()
-		c.top_radius = 0.18
-		c.bottom_radius = 0.18
-		c.height = 0.05
-		_mesh.mesh = c
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(1.0, 0.82, 0.2)
-		mat.metallic = 0.7
-		mat.emission_enabled = true
-		mat.emission = Color(0.4, 0.3, 0.0)
-		_mesh.material_override = mat
-		_mesh.rotation_degrees.x = 90
-		add_child(_mesh)
+		# a fat gold coin with a raised rim and a star stamped on each face
+		var gold := Art.live_paint(Art.GOLD, 0.25, 0.9)
+		gold.emission = Color(0.35, 0.25, 0.0)
+		_mesh = Art.cyl(self, 0.17, 0.17, 0.045, Vector3.ZERO, gold, Vector3(PI / 2, 0, 0), 20)
+		Art.torus(_mesh, 0.14, 0.19, Vector3.ZERO, gold)
+		for side in [-1.0, 1.0]:
+			var star := Art.cyl(_mesh, 0.085, 0.085, 0.012, Vector3(0, side * 0.026, 0), Art.shiny(Color(1.0, 0.93, 0.55), 0.2), Vector3.ZERO, 5)
+			star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var h := hash(name)
 		_spawn_vel = Vector3((h % 200 - 100) / 60.0, 4.5, ((h / 200) % 200 - 100) / 60.0)
 
@@ -134,28 +119,43 @@ func interact(f: Fuzzy) -> void:
 
 
 static func _gizmo_mesh(def: GizmoDef) -> MeshInstance3D:
-	var m := MeshInstance3D.new()
+	var root := MeshInstance3D.new()
 	var color := def.color if def else Color.WHITE
-	if def and def.effect == GizmoDef.Effect.LANTERN:
-		var c := CylinderMesh.new()
-		c.top_radius = 0.12
-		c.bottom_radius = 0.16
-		c.height = 0.32
-		m.mesh = c
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = color
-		mat.emission_enabled = true
-		mat.emission = color
-		mat.emission_energy_multiplier = 1.5
-		m.material_override = mat
-	else:
-		var c := CylinderMesh.new()
-		c.top_radius = 0.14
-		c.bottom_radius = 0.1
-		c.height = 0.22
-		m.mesh = c
-		m.material_override = GrayBox.material(color)
-	return m
+	var effect := def.effect if def else -1
+	match effect:
+		GizmoDef.Effect.LANTERN:
+			var iron := Art.paint(Art.DARK_IRON, 0.45, 0.8)
+			Art.cyl(root, 0.11, 0.13, 0.24, Vector3.ZERO, Art.glow(color, 2.2, 0.9), Vector3.ZERO, 8)
+			Art.cyl(root, 0.15, 0.15, 0.04, Vector3(0, -0.14, 0), iron, Vector3.ZERO, 8)
+			Art.cyl(root, 0.04, 0.15, 0.1, Vector3(0, 0.17, 0), iron, Vector3.ZERO, 8)
+			Art.torus(root, 0.05, 0.07, Vector3(0, 0.27, 0), iron, Vector3(PI / 2, 0, 0))
+		GizmoDef.Effect.CORK:
+			Art.cyl(root, 0.14, 0.1, 0.24, Vector3.ZERO, Art.mat(&"bark", Color(1.0, 0.85, 0.65), false, "-", 0.3), Vector3.ZERO, 12)
+		GizmoDef.Effect.BROLLY:
+			Art.lathe(root, PackedVector2Array([Vector2(0.26, 0.0), Vector2(0.2, 0.1), Vector2(0.1, 0.17), Vector2(0.0, 0.2)]), Art.paint(color, 0.4), Vector3(0, 0.02, 0), 8)
+			Art.cyl(root, 0.012, 0.012, 0.4, Vector3(0, -0.1, 0), Art.mat(&"wood", Art.DARK_WOOD, false), Vector3.ZERO, 6)
+			Art.torus(root, 0.025, 0.045, Vector3(0.035, -0.3, 0), Art.mat(&"wood", Art.DARK_WOOD, false), Vector3(PI / 2, 0, 0))
+		GizmoDef.Effect.POGO:
+			var steel := Art.shiny(Art.STEEL)
+			Art.cyl(root, 0.02, 0.02, 0.5, Vector3.ZERO, steel, Vector3.ZERO, 6)
+			Art.cyl(root, 0.015, 0.015, 0.26, Vector3(0, 0.22, 0), Art.paint(color, 0.4), Vector3(0, 0, PI / 2), 6)
+			Art.cyl(root, 0.015, 0.015, 0.2, Vector3(0, -0.08, 0), Art.paint(color, 0.4), Vector3(0, 0, PI / 2), 6)
+			for k in 3:
+				Art.torus(root, 0.035, 0.055, Vector3(0, -0.14 - k * 0.04, 0), steel)
+			Art.ball(root, 0.045, Vector3(0, -0.27, 0), Art.paint(Art.INK, 0.9))
+		GizmoDef.Effect.HUSH:
+			Art.cyl(root, 0.22, 0.22, 0.02, Vector3(0, -0.08, 0), Art.mat(&"fabric", color, false), Vector3.ZERO, 16)
+			Art.lathe(root, PackedVector2Array([Vector2(0.14, -0.08), Vector2(0.13, 0.04), Vector2(0.08, 0.12), Vector2(0.0, 0.14)]), Art.mat(&"fabric", color, false), Vector3.ZERO, 14)
+			Art.cyl(root, 0.142, 0.142, 0.04, Vector3(0, -0.05, 0), Art.paint(Art.GOLD, 0.4), Vector3.ZERO, 14)
+		GizmoDef.Effect.SMOKE:
+			Art.ball(root, 0.14, Vector3.ZERO, Art.paint(Art.DARK_IRON, 0.5, 0.6))
+			Art.cyl(root, 0.04, 0.04, 0.06, Vector3(0, 0.15, 0), Art.shiny(Art.BRASS), Vector3.ZERO, 8)
+			Art.ball(root, 0.03, Vector3(0.03, 0.22, 0), Art.glow(Color(1.0, 0.7, 0.3), 2.5))
+			for k in 3:
+				Art.ball(root, 0.06 - k * 0.012, Vector3(0.05 + k * 0.03, 0.26 + k * 0.07, 0), Art.paint(Color(color.r, color.g, color.b, 0.6)))
+		_:
+			Art.cyl(root, 0.14, 0.1, 0.22, Vector3.ZERO, Art.paint(color), Vector3.ZERO, 12)
+	return root
 
 
 ## Static helpers (host) ------------------------------------------------------------

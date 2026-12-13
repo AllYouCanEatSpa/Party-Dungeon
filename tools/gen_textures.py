@@ -215,7 +215,7 @@ def tex_stone_wall(n=1024, seed=11, name="stone_wall", snow=False, moss=False):
     if snow:
         s = smooth(0.25, 0.05, uv[..., 0]) * face * smooth(0.3, 0.6, fbm(n, 2.0, seed + 20) + 0.25)
         white = mix(col(0.78, 0.86, 0.96), col(0.96, 0.98, 1.0), fbm(n, 1.5, seed + 21)[..., None])
-        a = mix(a * col(0.86, 0.94, 1.08), white, s)
+        a = mix(a * col(0.95, 0.98, 1.04), white, s)
         h = h + 0.15 * s
     save(name, a, h, 5.0)
 
@@ -227,7 +227,7 @@ def tex_stone_floor(n=1024, seed=31, name="stone_floor", snow=False, moss=False)
     edge = (f2 - f1) * 0.5
     grain = fbm(n, 2.2, seed + 1)
     fine = fbm(n, 1.9, seed + 2)
-    face = smooth(n * 0.001, n * 0.008, edge)
+    face = smooth(n * 0.0005, n * 0.006, edge)
     tx = per_id(ids, k, seed + 3, -1, 1)
     ty = per_id(ids, k, seed + 4, -1, 1)
     h = face * (0.6 + 0.2 * per_id(ids, k, seed + 5) + (off[..., 0] * ty + off[..., 1] * tx) / n * 0.5)
@@ -241,7 +241,7 @@ def tex_stone_floor(n=1024, seed=31, name="stone_floor", snow=False, moss=False)
     value += 0.06 * smooth(n * 0.02, n * 0.08, edge)  # worn, paler middles
     warm = (per_id(ids, k, seed + 10) > 0.65) * 0.7 + 0.15
     a = stone_palette(np.clip(value, 0, 1), fbm(n, 2.5, seed + 12), warm[..., None])
-    gap = mix(col(0.13, 0.11, 0.17), col(0.22, 0.19, 0.25), fine[..., None])
+    gap = mix(col(0.20, 0.18, 0.25), col(0.30, 0.27, 0.34), fine[..., None])
     a = mix(gap, a, face)
     a = a * (1 - 0.45 * crack[..., None]) * (1 - 0.15 * pits[..., None])
     a = a * ao_from_height(h, 8.0, 0.7)[..., None]
@@ -253,7 +253,7 @@ def tex_stone_floor(n=1024, seed=31, name="stone_floor", snow=False, moss=False)
     if snow:
         s = smooth(0.42, 0.62, fbm(n, 2.2, seed + 20) * 0.8 + (1 - face) * 0.4)
         white = mix(col(0.76, 0.85, 0.96), col(0.97, 0.99, 1.0), fbm(n, 1.5, seed + 21)[..., None])
-        a = mix(a * col(0.84, 0.93, 1.10), white, s)
+        a = mix(a * col(0.94, 0.98, 1.05), white, s)
         h = mix(h, 0.75 + 0.1 * blur(fbm(n, 2.0, seed + 23), 4), s)
     save(name, a, h, 4.0)
 
