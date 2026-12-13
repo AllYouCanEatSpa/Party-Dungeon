@@ -1,15 +1,20 @@
 extends Node
-## Root of the game. Builds the scene tree from DEVELOPMENT_PHASES.md §2.7.
+## Root of the game. Builds the scene tree from DEVELOPMENT_PHASES.md §2.7,
+## shows the lobby, and loads a level on every peer when a session starts.
 
 const FUZZY_SCENE := preload("res://scenes/fuzzy/fuzzy.tscn")
 
 var world: Node3D
 var dungeon: Node3D
 var players: Node3D
+var props: Node3D
+var player_spawner: MultiplayerSpawner
+var prop_spawner: MultiplayerSpawner
 var hero_camera: HeroCamera
 var ui: CanvasLayer
 var hero_hud: HeroHUD
-var local_fuzzy: Fuzzy
+var lobby: LobbyUI
+var level: Node3D
 var _downed_for := 0.0
 
 
@@ -19,37 +24,155 @@ func _ready() -> void:
 	players = _add(world, Node3D.new(), "Players")
 	_add(world, Node3D.new(), "Monsters")
 	_add(world, Node3D.new(), "Eggs")
-	ui = _add(self, CanvasLayer.new(), "UI")
-
-	var playground := Playground.new()
-	_add(dungeon, playground, "Playground")
-
-	local_fuzzy = FUZZY_SCENE.instantiate()
-	local_fuzzy.position = Playground.SPAWN
-	_add(players, local_fuzzy, "Fuzzy")
+	props = _add(world, Node3D.new(), "Props")
+	player_spawner = _make_spawner("PlayerSpawner", players, _spawn_player)
+	prop_spawner = _make_spawner("PropSpawner", props, _spawn_prop)
 	hero_camera = _add(self, HeroCamera.new(), "HeroCamera")
-	hero_camera.target = local_fuzzy
-	var pi := PlayerInput.new()
-	pi.camera = hero_camera
-	_add(local_fuzzy, pi, "PlayerInput")
-
+	ui = _add(self, CanvasLayer.new(), "UI")
 	hero_hud = _add(ui, HeroHUD.new(), "HeroHUD")
-	hero_hud.fuzzy = local_fuzzy
+	lobby = _add(ui, LobbyUI.new(), "Lobby")
+
+	Game.session_started.connect(_on_session_started)
+	Game.session_ended.connect(_on_session_ended)
+	Events.player_registered.connect(_on_player_registered)
+	Events.player_unregistered.connect(_on_player_unregistered)
+	Net.server_closed.connect(func(_r): _on_session_ended())
+	_apply_launch_args()
 
 
-## Sandbox rule for the playground: a downed Fuzzy pops back up after a moment.
-func _physics_process(delta: float) -> void:
-	if local_fuzzy == null:
+func _make_spawner(spawner_name: String, target: Node, fn: Callable) -> MultiplayerSpawner:
+	var s := MultiplayerSpawner.new()
+	s.name = spawner_name
+	world.add_child(s)
+	s.spawn_path = s.get_path_to(target)
+	s.spawn_function = fn
+	return s
+
+
+func _apply_launch_args() -> void:
+	if LaunchArgs.has("name"):
+		Net.set_local_name(LaunchArgs.get_str("name"))
+	if LaunchArgs.has("color"):
+		Net.set_local_color(Color.from_string(LaunchArgs.get_str("color"), Color.WHITE))
+	if LaunchArgs.has("host"):
+		lobby._on_host()
+	elif LaunchArgs.has("join"):
+		var addr := LaunchArgs.get_str("join", "127.0.0.1")
+		Net.join("127.0.0.1" if addr == "" else addr, LaunchArgs.get_int("port", Net.DEFAULT_PORT))
+		if LaunchArgs.has("autoready"):
+			Net.connection_succeeded.connect(func(): Net.set_ready(true), CONNECT_ONE_SHOT)
+	elif LaunchArgs.has("solo"):
+		Game.start_session.call_deferred("playground")
+	if LaunchArgs.has("scenario"):
+		var smoke := NetSmoke.new()
+		smoke.main = self
+		_add(self, smoke, "NetSmoke")
+
+
+# --- Sessions ---------------------------------------------------------------------
+
+func _on_session_started(level_name: String, _seed: int) -> void:
+	lobby.visible = false
+	if level:
+		level.queue_free()
+	match level_name:
+		_:
+			level = Playground.new()
+	_add(dungeon, level, "Level")
+	if multiplayer.is_server():
+		for id in Net.players:
+			spawn_player_for(id)
+		if level.has_method("prop_spawns"):
+			for d in level.prop_spawns():
+				prop_spawner.spawn(d)
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+
+func _on_session_ended() -> void:
+	for n in players.get_children() + props.get_children():
+		n.queue_free()
+	if level:
+		level.queue_free()
+		level = null
+	hero_hud.fuzzy = null
+	lobby.visible = true
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+
+func spawn_player_for(id: int) -> void:
+	if players.has_node(str(id)):
 		return
-	if local_fuzzy.state == Fuzzy.State.DOWNED:
-		_downed_for += delta
-		if _downed_for > 3.0:
-			local_fuzzy.revive(local_fuzzy.stats.hearts)
+	var i := players.get_child_count()
+	var pos := Playground.SPAWN + Vector3((i % 3 - 1) * 1.6, 0.3, (i / 3) * 1.6)
+	player_spawner.spawn({"id": id, "name": Net.player_name(id), "color": Net.player_color(id), "pos": pos})
+
+
+func _spawn_player(d: Dictionary) -> Node:
+	var f: Fuzzy = FUZZY_SCENE.instantiate()
+	f.name = str(d.id)
+	f.owner_peer = d.id
+	f.display_name = d.name
+	f.fur_color = d.color
+	f.position = d.pos
+	if d.id == multiplayer.get_unique_id():
+		_attach_local_controls.call_deferred(f)
+	return f
+
+
+func _attach_local_controls(f: Fuzzy) -> void:
+	if LaunchArgs.has("bot"):
+		_add(f, WanderBot.new(), "Bot")
 	else:
-		_downed_for = 0.0
-	if local_fuzzy.global_position.y < -20:
-		local_fuzzy.global_position = Playground.SPAWN
-		local_fuzzy.velocity = Vector3.ZERO
+		var pi := PlayerInput.new()
+		pi.camera = hero_camera
+		_add(f, pi, "PlayerInput")
+	hero_camera.target = f
+	hero_hud.fuzzy = f
+
+
+func _spawn_prop(d: Dictionary) -> Node:
+	var c := Crate.new()
+	c.name = d.name
+	c.position = d.pos
+	return c
+
+
+func _on_player_registered(id: int) -> void:
+	if multiplayer.is_server() and Game.in_session():
+		spawn_player_for.call_deferred(id)
+
+
+func _on_player_unregistered(id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var f := players.get_node_or_null(str(id)) as Fuzzy
+	if f:
+		if f.held:
+			f.drop_held()
+		f.queue_free()
+
+
+func local_fuzzy() -> Fuzzy:
+	return players.get_node_or_null(str(multiplayer.get_unique_id())) as Fuzzy
+
+
+## Playground sandbox rules: downed Fuzzies pop back up, fallers respawn.
+func _physics_process(delta: float) -> void:
+	if not multiplayer.is_server() or not Game.in_session():
+		return
+	for n in players.get_children():
+		var f := n as Fuzzy
+		if f.state == Fuzzy.State.DOWNED:
+			f.set_meta("downed_for", f.get_meta("downed_for", 0.0) + delta)
+			if f.get_meta("downed_for") > 3.0:
+				f.set_meta("downed_for", 0.0)
+				f.revive(f.stats.hearts)
+		if f.net_pos.y < -20:
+			f.debug_command("teleport", [Playground.SPAWN, 0.0])
+	for n in props.get_children():
+		if (n as Node3D).global_position.y < -20:
+			(n as RigidBody3D).linear_velocity = Vector3.ZERO
+			(n as Node3D).global_position = Playground.SPAWN + Vector3(0, 2, 0)
 
 
 func _add(parent: Node, node: Node, node_name: String) -> Node:

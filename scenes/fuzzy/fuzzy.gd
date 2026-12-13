@@ -2,8 +2,12 @@ class_name Fuzzy
 extends CharacterBody3D
 ## A Fuzzy: the round little creature every player controls.
 ## Simulation runs only on the multiplayer authority (the owning client).
-## Anything that pushes a Fuzzy goes through apply_knockback(), so in multiplayer
-## it can be sent as an impulse to the owner (plan §2.2).
+## Anything that pushes a Fuzzy goes through apply_knockback(), which in multiplayer
+## is sent as an impulse to the owner (plan §2.2). Hearts are owned by the host.
+##
+## Networking: two synchronizers. "MoveSync" (owner -> everyone, ~20 Hz) carries
+## position, facing, velocity and movement state. "StatusSync" (host -> everyone,
+## on change) carries hearts.
 
 signal hearts_changed(hearts: int)
 signal state_changed(old_state: State, new_state: State)
@@ -15,18 +19,40 @@ enum State { NORMAL, TUMBLE, GETUP, DOWNED, CARRIED, GHOST }
 const BONK_GROUP := &"bonkable"   ## nodes with on_bonked(by: Fuzzy, impulse: Vector3)
 const GRAB_GROUP := &"grabbable"  ## RigidBody3D props that can be picked up
 
+const SYNC_INTERVAL := 0.05  ## 20 Hz movement sync
+
 @export var fur_color: Color = Color(0.95, 0.55, 0.75)
+## Peer that controls this Fuzzy. Its node name is str(owner_peer) in multiplayer.
+@export var owner_peer: int = 1
+@export var display_name: String = ""
 
 var stats: FuzzyStats
 var input := FuzzyInput.new()
-var state: State = State.NORMAL
-var hearts: int = 3
+var state: State = State.NORMAL:
+	set(v):
+		if v != state:
+			var old := state
+			state = v
+			state_changed.emit(old, v)
+var hearts: int = 3:
+	set(v):
+		if v < hearts:
+			_flash = 1.0
+		hearts = v
+		hearts_changed.emit(v)
+## Synced movement (written by the owner, read by everyone else)
+var net_pos := Vector3.ZERO
+var net_rot_y := 0.0
+var net_vel := Vector3.ZERO
+var carrier_peer := 0
 var stamina: float = 0.0
 var exhausted := false
 var held: Node3D = null
-var carrier: Fuzzy = null
 
 var visual: Node3D
+var name_tag: Label3D
+var move_sync: MultiplayerSynchronizer
+var status_sync: MultiplayerSynchronizer
 var body_mesh: MeshInstance3D
 var _body_mat: StandardMaterial3D
 
@@ -52,7 +78,47 @@ func _ready() -> void:
 	hearts = stats.hearts
 	stamina = stats.stamina_max
 	floor_snap_length = 0.3
+	net_pos = position
+	net_rot_y = rotation.y
+	set_multiplayer_authority(owner_peer, false)
 	_build_body()
+	_build_sync()
+
+
+func _build_sync() -> void:
+	var mc := SceneReplicationConfig.new()
+	for prop in [":net_pos", ":net_rot_y", ":net_vel"]:
+		mc.add_property(NodePath(prop))
+		mc.property_set_replication_mode(NodePath(prop), SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
+	for prop in [":state", ":carrier_peer"]:
+		mc.add_property(NodePath(prop))
+		mc.property_set_replication_mode(NodePath(prop), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	move_sync = MultiplayerSynchronizer.new()
+	move_sync.name = "MoveSync"
+	move_sync.replication_config = mc
+	move_sync.replication_interval = SYNC_INTERVAL
+	move_sync.delta_interval = SYNC_INTERVAL
+	move_sync.set_multiplayer_authority(owner_peer)
+	add_child(move_sync)
+
+	var sc := SceneReplicationConfig.new()
+	sc.add_property(NodePath(":hearts"))
+	sc.property_set_replication_mode(NodePath(":hearts"), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	status_sync = MultiplayerSynchronizer.new()
+	status_sync.name = "StatusSync"
+	status_sync.replication_config = sc
+	status_sync.set_multiplayer_authority(1)
+	add_child(status_sync)
+
+
+func is_local() -> bool:
+	return owner_peer == multiplayer.get_unique_id()
+
+
+func carrier_node() -> Fuzzy:
+	if carrier_peer == 0 or get_parent() == null:
+		return null
+	return get_parent().get_node_or_null(str(carrier_peer)) as Fuzzy
 
 
 # --- Simulation -----------------------------------------------------------------
@@ -60,6 +126,27 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if is_multiplayer_authority():
 		simulate(delta)
+		net_pos = global_position
+		net_rot_y = rotation.y
+		net_vel = velocity
+	else:
+		_follow_network(delta)
+
+
+## Remote Fuzzies glide toward the last synced position, extrapolating a little
+## with the synced velocity, so 20 Hz updates don't look choppy.
+func _follow_network(delta: float) -> void:
+	var c := carrier_node()
+	if state == State.CARRIED and c:
+		global_position = c.hold_point()
+		return
+	velocity = net_vel
+	var goal := net_pos + net_vel * SYNC_INTERVAL
+	if global_position.distance_to(goal) > 2.5:
+		global_position = net_pos  # teleport / respawn
+	else:
+		global_position = global_position.lerp(goal, 1.0 - exp(-15.0 * delta))
+	rotation.y = lerp_angle(rotation.y, net_rot_y, 1.0 - exp(-15.0 * delta))
 
 
 func simulate(delta: float) -> void:
@@ -90,8 +177,15 @@ func simulate(delta: float) -> void:
 				_set_state(State.DOWNED if hearts <= 0 else State.NORMAL)
 		State.CARRIED:
 			velocity = Vector3.ZERO
-			if carrier == null or not is_instance_valid(carrier) or carrier.held != self:
+			var c := carrier_node()
+			if c == null:
 				_set_state(State.NORMAL)
+				carrier_peer = 0
+				return
+			global_position = c.hold_point()
+			rotation.y = c.rotation.y
+			if input.consume_jump():
+				wiggle_free()
 			return
 		State.GHOST:
 			_locomotion(delta, stats.walk_speed)
@@ -195,22 +289,37 @@ func bonk() -> Array:
 		dir.y = 0
 		dir = forward() if dir.length() < 0.01 else dir.normalized()
 		var impulse := dir * stats.bonk_knockback + Vector3.UP * stats.bonk_lift
-		if collider is Fuzzy:
-			(collider as Fuzzy).receive_bonk(self, impulse)
-		elif collider.is_in_group(BONK_GROUP) and collider.has_method("on_bonked"):
-			collider.on_bonked(self, impulse)
-		elif collider is RigidBody3D:
-			(collider as RigidBody3D).apply_central_impulse(dir * stats.bonk_prop_impulse * (collider as RigidBody3D).mass + Vector3.UP * stats.bonk_prop_impulse * 0.4)
-		else:
+		if not (collider is Fuzzy or collider is RigidBody3D or collider.is_in_group(BONK_GROUP)):
 			continue
+		Net.send(1, self, &"_srv_bonk", [collider.get_path(), impulse])
 		hits.append(collider)
 		bonked.emit(collider)
 	return hits
 
 
-## Bonks between Fuzzies only knock back; they never cost hearts.
-func receive_bonk(_by: Fuzzy, impulse: Vector3) -> void:
-	apply_knockback(impulse)
+## Host resolves a bonk: Fuzzies get knocked back (never hurt), props get shoved,
+## bonkables (eggs, ...) get on_bonked().
+@rpc("any_peer", "reliable")
+func _srv_bonk(target_path: NodePath, impulse: Vector3) -> void:
+	if not multiplayer.is_server() or not _sender_owns_me():
+		return
+	var target := get_node_or_null(target_path) as Node3D
+	if target == null or target.global_position.distance_to(global_position) > 4.0:
+		return
+	impulse = impulse.limit_length(stats.bonk_knockback * 2.0)
+	if target is Fuzzy:
+		(target as Fuzzy).apply_knockback(impulse)
+	elif target.is_in_group(BONK_GROUP) and target.has_method("on_bonked"):
+		target.on_bonked(self, impulse)
+	elif target is RigidBody3D:
+		var rb := target as RigidBody3D
+		var flat := Vector3(impulse.x, 0, impulse.z).normalized()
+		rb.apply_central_impulse((flat + Vector3.UP * 0.4) * stats.bonk_prop_impulse * rb.mass)
+
+
+func _sender_owns_me() -> bool:
+	var sender := multiplayer.get_remote_sender_id()
+	return sender == 0 or sender == owner_peer
 
 
 func _overlap_sphere(center: Vector3, radius: float) -> Array:
@@ -229,6 +338,9 @@ func _overlap_sphere(center: Vector3, radius: float) -> Array:
 
 
 # --- Grab & Throw -----------------------------------------------------------------
+# The owner picks a target and asks the host. The host validates and answers the
+# owner (and, for a Fuzzy, tells the carried Fuzzy's owner). Props are positioned by
+# the host; a carried Fuzzy positions itself under its carrier.
 
 func try_grab() -> Node3D:
 	var center := global_position + Vector3.UP * stats.height * 0.5 + forward() * stats.grab_reach
@@ -242,24 +354,50 @@ func try_grab() -> Node3D:
 			best_d = d
 			best = c
 	if best:
-		pick_up(best)
+		Net.send(1, self, &"_srv_grab", [best.get_path()])
 	return best
 
 
 func can_grab(c: Object) -> bool:
+	if c is Fuzzy:
+		var f := c as Fuzzy
+		return f != self and f.state == State.NORMAL and f.carrier_peer == 0 and held != f
 	if c is RigidBody3D and (c as Node).is_in_group(GRAB_GROUP):
-		return true
+		return c.get("holder") == null
 	return false
 
 
+@rpc("any_peer", "reliable")
+func _srv_grab(path: NodePath) -> void:
+	if not multiplayer.is_server() or not _sender_owns_me() or held != null:
+		return
+	var thing := get_node_or_null(path) as Node3D
+	if thing == null or not can_grab(thing) or thing.global_position.distance_to(global_position) > 3.5:
+		return
+	if thing is Fuzzy:
+		var f := thing as Fuzzy
+		Net.send(f.owner_peer, f, &"_own_set_carried", [owner_peer])
+	else:
+		thing.set("holder", self)
+	Net.send(owner_peer, self, &"_own_grab_ok", [path])
+	if owner_peer != Net.my_id():
+		held = thing  # host-side copy so the host can position props
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _own_grab_ok(path: NodePath) -> void:
+	if multiplayer.get_remote_sender_id() not in [0, 1]:
+		return
+	held = get_node_or_null(path) as Node3D
+	if held:
+		add_collision_exception_with(held)
+		if held is RigidBody3D:
+			(held as RigidBody3D).freeze = true
+
+
+## Kept for single-player helpers and tests: pick up directly (host/offline only).
 func pick_up(thing: Node3D) -> void:
-	held = thing
-	add_collision_exception_with(thing)
-	if thing is RigidBody3D:
-		var rb := thing as RigidBody3D
-		rb.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
-		rb.freeze = true
-	_update_held()
+	Net.send(1, self, &"_srv_grab", [thing.get_path()])
 
 
 func hold_point() -> Vector3:
@@ -272,6 +410,8 @@ func _update_held() -> void:
 	if not is_instance_valid(held):
 		held = null
 		return
+	if held is Fuzzy:
+		return  # the carried Fuzzy follows us itself
 	held.global_position = hold_point()
 	held.global_rotation = Vector3(0, rotation.y, 0)
 
@@ -290,21 +430,96 @@ func _release(launch: Vector3) -> void:
 	var thing := held
 	held = null
 	if is_instance_valid(thing):
-		thing.global_position = hold_point() + forward() * 0.3
-		if thing is RigidBody3D:
-			var rb := thing as RigidBody3D
-			rb.freeze = false
-			rb.linear_velocity = launch + Vector3(velocity.x, 0, velocity.z)
-		_released_exceptions.append([thing, 0.25])
+		_released_exceptions.append([thing, 0.3])
+		Net.send(1, self, &"_srv_release", [thing.get_path(), launch + Vector3(velocity.x, 0, velocity.z), hold_point() + forward() * 0.3])
+
+
+@rpc("any_peer", "reliable")
+func _srv_release(path: NodePath, launch: Vector3, from: Vector3) -> void:
+	if not multiplayer.is_server() or not _sender_owns_me():
+		return
+	if owner_peer != Net.my_id():
+		held = null
+	var thing := get_node_or_null(path) as Node3D
+	if thing == null:
+		return
+	launch = launch.limit_length(stats.throw_speed * 2.5)
+	if thing is Fuzzy:
+		var f := thing as Fuzzy
+		if f.carrier_peer == owner_peer:
+			Net.send(f.owner_peer, f, &"_own_thrown", [launch, from])
+	elif thing is RigidBody3D:
+		thing.set("holder", null)
+		var rb := thing as RigidBody3D
+		rb.global_position = from
+		rb.freeze = false
+		rb.linear_velocity = launch
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _own_set_carried(by_peer: int) -> void:
+	if multiplayer.get_remote_sender_id() not in [0, 1]:
+		return
+	drop_held()
+	carrier_peer = by_peer
+	_set_state(State.CARRIED)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _own_thrown(launch: Vector3, from: Vector3) -> void:
+	if multiplayer.get_remote_sender_id() not in [0, 1]:
+		return
+	carrier_peer = 0
+	_set_state(State.NORMAL)
+	global_position = from
+	velocity = Vector3.ZERO
+	apply_knockback(launch, true)
+
+
+## Carried Fuzzy breaks free (jump).
+func wiggle_free() -> void:
+	var c := carrier_node()
+	carrier_peer = 0
+	_set_state(State.NORMAL)
+	velocity = Vector3.UP * stats.jump_velocity * 0.6
+	if c:
+		Net.send(1, self, &"_srv_wiggled_free", [c.owner_peer])
+
+
+@rpc("any_peer", "reliable")
+func _srv_wiggled_free(from_peer: int) -> void:
+	if not multiplayer.is_server() or not _sender_owns_me():
+		return
+	var c := get_parent().get_node_or_null(str(from_peer)) as Fuzzy if get_parent() else null
+	if c:
+		Net.send(c.owner_peer, c, &"_own_release_held", [])
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _own_release_held() -> void:
+	if multiplayer.get_remote_sender_id() not in [0, 1]:
+		return
+	held = null
 
 
 # --- Health & knockback -----------------------------------------------------------
 
-## Push this Fuzzy. Big pushes send it tumbling.
+## Push this Fuzzy. Big pushes send it tumbling. Routed to the owning peer.
 func apply_knockback(impulse: Vector3, force_tumble: bool = false) -> void:
+	if is_multiplayer_authority():
+		_own_knockback(impulse, force_tumble)
+	elif multiplayer.is_server():
+		_own_knockback.rpc_id(owner_peer, impulse, force_tumble)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _own_knockback(impulse: Vector3, force_tumble: bool = false) -> void:
+	if multiplayer.get_remote_sender_id() not in [0, 1]:
+		return
 	if state == State.GHOST:
 		return
 	if state == State.CARRIED:
+		carrier_peer = 0
 		_set_state(State.NORMAL)
 	velocity += impulse
 	if is_on_floor() and velocity.y > 0.0:
@@ -313,35 +528,53 @@ func apply_knockback(impulse: Vector3, force_tumble: bool = false) -> void:
 		_enter_tumble()
 
 
+## Host only: lose hearts and get knocked back. At 0 hearts the Fuzzy goes down.
 func take_damage(amount: int, impulse: Vector3 = Vector3.ZERO) -> void:
-	if state == State.GHOST:
+	if not multiplayer.is_server() or state == State.GHOST:
 		return
 	if _invuln > 0.0 or state == State.DOWNED:
 		apply_knockback(impulse)
 		return
 	set_hearts(hearts - amount)
 	_invuln = stats.hurt_invuln_time
-	_flash = 1.0
 	hurt.emit(amount)
 	apply_knockback(impulse)
-	if hearts <= 0 and state != State.TUMBLE:
-		go_downed()
+	if hearts <= 0:
+		Net.send(owner_peer, self, &"_own_go_downed", [])
 
 
 func set_hearts(h: int) -> void:
 	hearts = clampi(h, 0, stats.hearts)
-	hearts_changed.emit(hearts)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _own_go_downed() -> void:
+	if multiplayer.get_remote_sender_id() not in [0, 1]:
+		return
+	go_downed()
 
 
 func go_downed() -> void:
 	drop_held()
-	_set_state(State.DOWNED)
+	if state != State.TUMBLE:
+		_set_state(State.DOWNED)
 
 
+## Host only.
 func revive(to_hearts: int = 1) -> void:
+	if not multiplayer.is_server():
+		return
 	set_hearts(to_hearts)
-	_set_state(State.NORMAL)
 	_invuln = stats.hurt_invuln_time
+	Net.send(owner_peer, self, &"_own_revived", [])
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _own_revived() -> void:
+	if multiplayer.get_remote_sender_id() not in [0, 1]:
+		return
+	_invuln = stats.hurt_invuln_time
+	_set_state(State.NORMAL)
 
 
 func is_invulnerable() -> bool:
@@ -358,11 +591,7 @@ func _enter_tumble() -> void:
 
 
 func _set_state(s: State) -> void:
-	if s == state:
-		return
-	var old := state
 	state = s
-	state_changed.emit(old, s)
 
 
 # --- Visuals --------------------------------------------------------------------
@@ -398,6 +627,19 @@ func _build_body() -> void:
 
 	for side in [-1.0, 1.0]:
 		_add_googly_eye(Vector3(side * stats.radius * 0.42, stats.height * 0.22, -stats.radius * 0.88))
+
+	name_tag = Label3D.new()
+	name_tag.name = "NameTag"
+	name_tag.text = display_name
+	name_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	name_tag.no_depth_test = true
+	name_tag.fixed_size = true
+	name_tag.pixel_size = 0.0012
+	name_tag.font_size = 28
+	name_tag.outline_size = 8
+	name_tag.position.y = stats.height + 0.45
+	name_tag.visible = display_name != "" and not is_local()
+	add_child(name_tag)
 
 
 func set_fur_color(c: Color) -> void:
@@ -469,3 +711,38 @@ func _wobble_eyes(delta: float) -> void:
 		p += _pupil_velocity[i] * delta
 		var flat := Vector2(p.x, p.y).limit_length(0.05)
 		_pupils[i].position = Vector3(flat.x, flat.y, -0.085)
+
+
+# --- Debug / cheats (host -> owner) ------------------------------------------------
+
+## Host-only remote control used by the cheat console and automated net tests.
+func debug_command(cmd: String, arg: Variant = null) -> void:
+	if multiplayer.is_server():
+		Net.send(owner_peer, self, &"_own_debug", [cmd, arg])
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _own_debug(cmd: String, arg: Variant) -> void:
+	if multiplayer.get_remote_sender_id() not in [0, 1]:
+		return
+	match cmd:
+		"teleport":
+			global_position = arg[0]
+			rotation.y = arg[1]
+			velocity = Vector3.ZERO
+		"grab":
+			var got := try_grab()
+			if OS.is_debug_build() and LaunchArgs.has("scenario"):
+				var center := global_position + Vector3.UP * stats.height * 0.5 + forward() * stats.grab_reach
+				var near := []
+				for c in _overlap_sphere(center, stats.grab_radius):
+					near.append("%s@%s" % [c.name, (c as Node3D).global_position])
+				print("NETSMOKE debug grab by %s at %s fwd %s got %s near %s" % [name, global_position, forward(), got, near])
+		"throw":
+			throw_held()
+		"bonk":
+			var hits := bonk()
+			if LaunchArgs.has("scenario"):
+				print("NETSMOKE debug bonk by %s at %s hits %s" % [name, global_position, hits])
+		"heal":
+			pass

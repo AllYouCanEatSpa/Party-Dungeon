@@ -22,14 +22,10 @@ func test_input_map_has_hero_and_boss_actions() -> void:
 
 
 func test_placeholder_fuzzy_stands_in_test_room() -> void:
-	var main: Node = load("res://scenes/main.tscn").instantiate()
-	root.add_child(main)
-	var fuzzy: Fuzzy = main.get_node("World/Players/Fuzzy")
-	fuzzy.position = Vector3(0, 0.5, 0)
-	for i in 60:
-		fuzzy.velocity.y -= 9.8 / 60.0
-		fuzzy.move_and_slide()
-		await tree.physics_frame
+	var room := Node3D.new()
+	room.set_script(load("res://scenes/dungeon/test_room.gd"))
+	root.add_child(room)
+	var fuzzy := TestHelpers.fuzzy(root, Vector3(0, 0.5, 0))
+	await physics_frames(60)
 	check(fuzzy.is_on_floor(), "fuzzy should be standing on the floor")
 	check_near(fuzzy.global_position.y, 0.0, 0.05, "fuzzy y")
-	main.queue_free()

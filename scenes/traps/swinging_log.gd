@@ -97,14 +97,14 @@ func _physics_process(delta: float) -> void:
 			var impulse := dir.normalized() * knockback + Vector3.UP * lift
 			hit_fuzzy.emit(f, impulse)
 			_apply_hit(f, impulse)
-		elif body is RigidBody3D:
+		elif body is RigidBody3D and multiplayer.is_server():
 			var dir2 := global_transform.basis * (Vector3(0, 0, -1) * signf(angular_velocity))
 			(body as RigidBody3D).apply_central_impulse(dir2 * knockback * 0.2 * (body as RigidBody3D).mass)
 
 
 ## Overridable hooks so the networked trap can route hits through the host.
 func _should_hit(_f: Fuzzy) -> bool:
-	return true
+	return multiplayer.is_server()  # the host decides every hit (plan §2.2)
 
 
 func _apply_hit(f: Fuzzy, impulse: Vector3) -> void:
