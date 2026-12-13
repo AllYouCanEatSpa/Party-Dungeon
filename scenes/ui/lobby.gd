@@ -1,6 +1,7 @@
 class_name LobbyUI
 extends Control
-## Main menu + lobby: name, fur color, host / join by IP, player list, ready-up, Start.
+## Main menu + lobby: name, fur color, pattern / eyes / hat, mic mode, host / join by
+## IP or through Steam, player list with Party Points, ready-up, Start.
 
 var _menu: VBoxContainer
 var _lobby: VBoxContainer
@@ -14,6 +15,9 @@ var _swatches: HBoxContainer
 var _level_pick: OptionButton
 var _crown_pick: OptionButton
 var _volunteer: CheckBox
+var _voice_reveals: CheckBox
+var _steam_host: Button
+var _steam_invite: Button
 
 
 func _ready() -> void:
@@ -39,8 +43,17 @@ func _ready() -> void:
 	_name_edit = LineEdit.new()
 	_name_edit.placeholder_text = "Your name"
 	_name_edit.max_length = 16
+	var profile := Cosmetics.load_profile()
+	if profile.get("name", "") != "":
+		Net.set_local_name(profile.name)
+	elif Net.steam and Net.steam.my_name() != "":
+		Net.set_local_name(Net.steam.my_name())
+	if profile.has("color"):
+		Net.set_local_color(profile.color)
+	if not profile.is_empty():
+		Net.set_local_cosmetics(profile)
 	_name_edit.text = Net.local_info.name
-	_name_edit.text_changed.connect(Net.set_local_name)
+	_name_edit.text_changed.connect(func(t): Net.set_local_name(t); _save_profile())
 	col.add_child(_name_edit)
 
 	_swatches = HBoxContainer.new()
@@ -55,9 +68,28 @@ func _ready() -> void:
 		b.add_theme_stylebox_override("hover", sb)
 		b.add_theme_stylebox_override("pressed", sb)
 		b.tooltip_text = "Fur color"
-		b.pressed.connect(func(): Net.set_local_color(c); _refresh())
+		b.pressed.connect(func(): Net.set_local_color(c); _save_profile(); _refresh())
 		_swatches.add_child(b)
 	col.add_child(_swatches)
+	var looks := HBoxContainer.new()
+	looks.alignment = BoxContainer.ALIGNMENT_CENTER
+	for k in [["pattern", Cosmetics.PATTERNS], ["eyes", Cosmetics.EYES], ["hat", Cosmetics.HATS]]:
+		var pick := OptionButton.new()
+		pick.name = "Pick_" + k[0]
+		for item in k[1]:
+			pick.add_item(item)
+		pick.selected = int(Net.local_info.get(k[0], 0))
+		var key: String = k[0]
+		pick.item_selected.connect(func(i): Net.set_local_cosmetics({"pattern": Net.local_info.pattern, "eyes": Net.local_info.eyes, "hat": Net.local_info.hat}.merged({key: i}, true)); _save_profile())
+		looks.add_child(pick)
+	col.add_child(looks)
+	var mic := OptionButton.new()
+	mic.name = "MicMode"
+	for m in ["Mic: off", "Mic: push to talk (B)", "Mic: open"]:
+		mic.add_item(m)
+	mic.selected = Voice.mic_mode
+	mic.item_selected.connect(func(i): Voice.set_mic_mode(i))
+	col.add_child(mic)
 
 	_menu = VBoxContainer.new()
 	col.add_child(_menu)
@@ -76,6 +108,14 @@ func _ready() -> void:
 	join_btn.pressed.connect(_on_join)
 	join_row.add_child(join_btn)
 	_menu.add_child(join_row)
+	_steam_host = Button.new()
+	_steam_host.text = "Host on Steam (friends can join)"
+	_steam_host.visible = Net.steam != null and Net.steam.available()
+	_steam_host.pressed.connect(func(): Net.steam.host_lobby())
+	_menu.add_child(_steam_host)
+	if Net.steam:
+		Net.steam.lobby_ready.connect(func(_id): _show_lobby())
+		Net.steam.lobby_failed.connect(_show_menu)
 	var solo := Button.new()
 	solo.text = "Playground (solo)"
 	solo.pressed.connect(func(): Game.start_session("playground"))
@@ -107,6 +147,15 @@ func _ready() -> void:
 	_crown_pick.selected = Game.rules.crown_mode
 	_crown_pick.item_selected.connect(func(i): Game.rules.crown_mode = i)
 	_lobby.add_child(_crown_pick)
+	_voice_reveals = CheckBox.new()
+	_voice_reveals.text = "Voice gives away your position"
+	_voice_reveals.button_pressed = Game.rules.voice_reveals
+	_voice_reveals.toggled.connect(func(on): Game.rules.voice_reveals = on)
+	_lobby.add_child(_voice_reveals)
+	_steam_invite = Button.new()
+	_steam_invite.text = "Invite Steam friends"
+	_steam_invite.pressed.connect(func(): Net.steam.invite_friends())
+	_lobby.add_child(_steam_invite)
 	_volunteer = CheckBox.new()
 	_volunteer.text = "I want to be Boss"
 	_volunteer.toggled.connect(Game.set_volunteer)
@@ -129,6 +178,10 @@ func _ready() -> void:
 	Net.connection_succeeded.connect(func(): _show_lobby())
 	Net.connection_failed.connect(_show_menu)
 	Net.server_closed.connect(_show_menu)
+
+
+func _save_profile() -> void:
+	Cosmetics.save_profile(Net.local_info)
 
 
 func _on_start() -> void:
@@ -177,13 +230,16 @@ func _refresh() -> void:
 		var p: Dictionary = Net.players[id]
 		var row := Label.new()
 		var tag := " (host)" if id == 1 else (" ✓ ready" if p.get("ready", false) else "")
-		row.text = "● %s%s" % [p.get("name", "?"), tag]
+		var pts: int = Game.party_points.get(id, 0)
+		row.text = "● %s%s%s" % [p.get("name", "?"), tag, "  ★%d" % pts if pts > 0 else ""]
 		row.add_theme_color_override("font_color", p.get("color", Color.WHITE))
 		_list.add_child(row)
 	_ready_btn.visible = not Net.is_host()
 	_start_btn.visible = Net.is_host()
 	_level_pick.visible = Net.is_host()
 	_crown_pick.visible = Net.is_host()
+	_voice_reveals.visible = Net.is_host()
+	_steam_invite.visible = Net.steam != null and Net.steam.lobby_id != 0
 	_start_btn.disabled = not Net.all_ready()
 	var n := Net.players.size()
 	_start_btn.text = "Start (%d players)" % n

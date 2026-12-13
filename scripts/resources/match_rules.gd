@@ -34,6 +34,12 @@ enum CrownMode { ROTATE, RANDOM, VOLUNTEER, UNDERDOG }
 @export var ghost_heal_range: float = 4.0
 @export var ghost_heal_cooldown: float = 1.0
 @export var ghost_energy_max: int = 10
+@export_group("Voice")
+## Lobby toggle: loud voices count as noise for Boss Sight
+@export var voice_reveals: bool = true
+## Mic RMS above this counts as noise
+@export var voice_noise_threshold: float = 0.08
+@export var voice_noise_scale: float = 2.5
 @export_group("Throne")
 @export var boss_form_scale: float = 1.6
 @export var boss_bonk_damage: int = 1

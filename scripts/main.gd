@@ -376,7 +376,7 @@ func spawn_player_for(id: int) -> void:
 	if players.has_node(str(id)):
 		return
 	var pos := _spawn_point_for(players.get_child_count())
-	player_spawner.spawn({"id": id, "name": Net.player_name(id), "color": Net.player_color(id), "pos": pos})
+	player_spawner.spawn({"id": id, "name": Net.player_name(id), "color": Net.player_color(id), "pos": pos, "look": Net.player_cosmetics(id)})
 
 
 func _spawn_player(d: Dictionary) -> Node:
@@ -387,6 +387,7 @@ func _spawn_player(d: Dictionary) -> Node:
 	f.fur_color = d.color
 	f.position = d.pos
 	f.is_boss_form = d.get("boss_form", false)
+	f.cosmetics = d.get("look", {})
 	if d.id == multiplayer.get_unique_id():
 		_attach_local_controls.call_deferred(f)
 	return f

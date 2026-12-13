@@ -1,6 +1,6 @@
 extends Node
 ## Peers, connections and the player registry (plan §2.3).
-## ENet for development; the Steam backend plugs in during Phase 8.
+## ENet for LAN / direct IP; Steam lobbies and relay through SteamBackend (GodotSteam).
 
 signal connection_succeeded
 signal connection_failed(reason: String)
@@ -17,7 +17,8 @@ const FUR_COLORS: Array[Color] = [
 
 ## peer_id -> { name: String, color: Color, ready: bool }
 var players: Dictionary = {}
-var local_info := {"name": "Fuzzy", "color": FUR_COLORS[0], "ready": false}
+var steam: SteamBackend
+var local_info := {"name": "Fuzzy", "color": FUR_COLORS[0], "ready": false, "pattern": 0, "eyes": 0, "hat": 0}
 
 
 func _ready() -> void:
@@ -26,6 +27,9 @@ func _ready() -> void:
 	multiplayer.connected_to_server.connect(_on_connected_to_server)
 	multiplayer.connection_failed.connect(_on_connection_failed)
 	multiplayer.server_disconnected.connect(_on_server_disconnected)
+	steam = SteamBackend.new()
+	steam.name = "Steam"
+	add_child(steam)
 	# Offline play: we are peer 1 with a registry of one.
 	players = {1: local_info.duplicate()}
 
@@ -66,7 +70,22 @@ func join(address: String, port: int = DEFAULT_PORT) -> Error:
 	return OK
 
 
+## Use an already-created peer (the Steam backend). Host or client.
+func use_peer(peer: MultiplayerPeer, as_host: bool) -> void:
+	if multiplayer.multiplayer_peer and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
+		multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = peer
+	if as_host:
+		players = {1: local_info.duplicate()}
+		players_changed.emit()
+		Events.player_registered.emit(1)
+	else:
+		players.clear()
+
+
 func leave() -> void:
+	if steam:
+		steam.leave_lobby()
 	if multiplayer.multiplayer_peer and not (multiplayer.multiplayer_peer is OfflineMultiplayerPeer):
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
@@ -80,6 +99,17 @@ func player_name(peer_id: int) -> String:
 
 func player_color(peer_id: int) -> Color:
 	return players.get(peer_id, {}).get("color", Color.WHITE)
+
+
+func player_cosmetics(peer_id: int) -> Dictionary:
+	return Cosmetics.sanitize(players.get(peer_id, {}))
+
+
+func set_local_cosmetics(c: Dictionary) -> void:
+	var s := Cosmetics.sanitize(c)
+	for k in s:
+		local_info[k] = s[k]
+	_push_local_info()
 
 
 func all_ready() -> bool:
@@ -162,6 +192,7 @@ func _srv_register(info: Dictionary) -> void:
 		"color": info.get("color", Color.WHITE) if info.get("color") is Color else Color.WHITE,
 		"ready": bool(info.get("ready", false)),
 	}
+	players[id].merge(Cosmetics.sanitize(info))
 	_broadcast_players()
 	if is_new:
 		Events.player_registered.emit(id)

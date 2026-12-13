@@ -39,6 +39,9 @@ func _run_host() -> void:
 	if LaunchArgs.get_str("scenario") == "eggs":
 		await _run_eggs(want)
 		return
+	if LaunchArgs.get_str("scenario") == "voice":
+		await _run_voice(want)
+		return
 	if LaunchArgs.get_str("scenario") == "full":
 		await _run_full(want)
 		return
@@ -512,6 +515,13 @@ func _run_full(want: int) -> void:
 	_finish(_failures)
 
 
+func _routes() -> Dictionary:
+	var out := {}
+	for k in Voice.last_route:
+		out[str(k)] = Voice.last_route[k]
+	return out
+
+
 func _stamp(what: String) -> void:
 	print("NETSMOKE t=%.1f %s" % [Time.get_ticks_msec() / 1000.0, what])
 
@@ -539,6 +549,65 @@ func _ask(peer: int) -> Dictionary:
 	return _reports.get(peer, {})
 
 
+## voice: a Hero laughs into the mic (a synthetic tone); other Heroes hear it in 3D,
+## the host counts it as noise, and the Boss spots them and then hears them too.
+## The Boss's PA reaches everyone.
+func _run_voice(_want: int) -> void:
+	var deadline := Time.get_ticks_msec() + 10000
+	while Game.forced_boss_peer == 0 and Time.get_ticks_msec() < deadline:
+		await _wait(0.2)
+	Game.start_match(55)
+	if not await _wait_state(&"RUN", 20.0):
+		_finish(["never reached RUN"])
+		return
+	await _wait(1.0)
+	var boss := Game.boss_id
+	var talker := 0
+	for id in Net.players:
+		if id != 1 and id != boss:
+			talker = id
+	_cl_voice_tone.rpc_id(boss, 0.5, 1.0)  # quiet Boss first: the PA
+	await _wait(1.0)
+	print("NETSMOKE PA: host got %d packets from the Boss, route %s" % [Voice.packets_received, Voice.last_route.get(boss, "?")])
+	if Voice.last_route.get(boss, "") != "pa":
+		_failures.append("Boss voice didn't come through the PA")
+	var before := Voice.packets_received
+	var seen_noise := [false]
+	Events.fuzzy_noise.connect(func(f, _l): if (f as Fuzzy).owner_peer == talker: seen_noise[0] = true)
+	_cl_voice_tone.rpc_id(talker, 0.6, 2.0)
+	await _wait(0.8)
+	var r := await _ask(boss)
+	await _wait(1.6)
+	var r2 := await _ask(boss)
+	print("NETSMOKE laugh: host got %d packets, route %s, noise %s; boss sight %s, boss route %s" % [Voice.packets_received - before, Voice.last_route.get(talker, "?"), seen_noise[0], str(r.get("sight")), str(r2.get("routes"))])
+	if Voice.packets_received - before < 20:
+		_failures.append("host barely heard the Hero (%d packets)" % (Voice.packets_received - before))
+	if Voice.last_route.get(talker, "") != "proximity":
+		_failures.append("Hero voice isn't 3D for other Heroes")
+	if not seen_noise[0]:
+		_failures.append("loud voice didn't count as noise")
+	if not r.get("sight", []).has(talker):
+		_failures.append("Boss didn't spot the loud Hero")
+	if str(r2.get("routes", {}).get(str(talker), "")) != "overseer":
+		_failures.append("Boss doesn't hear the Hero it can see")
+	_finish(_failures)
+
+
+@rpc("authority", "reliable")
+func _cl_voice_tone(amplitude: float, seconds: float) -> void:
+	var t := 0.0
+	var phase := 0.0
+	while t < seconds:
+		var frames := PackedVector2Array()
+		for i in 800:  # 1/60 s at 48 kHz
+			phase += TAU * 220.0 / 48000.0
+			var v := sin(phase) * amplitude
+			frames.append(Vector2(v, v))
+		Voice.submit_frames(frames, 48000.0)
+		await get_tree().process_frame
+		t += 1.0 / 60.0
+
+
 @rpc("authority", "reliable")
 func _cl_boss_ability(a: int) -> void:
 	main.boss_abilities.request(a)
@@ -559,6 +628,8 @@ func _cl_full_report() -> void:
 		"hero_cam": main.hero_camera.camera != null and main.hero_camera.camera.current,
 		"gate_open": lvl != null and lvl.gate != null and lvl.gate.opened,
 		"winner": Game.last_result.get("winner", ""),
+		"sight": main.boss_sight.visible_heroes.keys(),
+		"routes": _routes(),
 	}
 	if multiplayer.is_server():
 		_reports[0] = d
