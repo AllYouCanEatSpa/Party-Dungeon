@@ -5,6 +5,7 @@ extends Node3D
 ## names) is unchanged from the gray box; only materials and dressing are new.
 
 const SPAWN := Vector3(0, 0.2, 6)
+const LAWN := Color(0.86, 0.8, 0.7)
 const STONE := Color(0.82, 0.8, 0.78)
 const BRICK := Color(0.78, 0.62, 0.52)
 const WOOD := Color(0.72, 0.52, 0.34)
@@ -18,13 +19,13 @@ var bounce_pad: BouncePad
 func _ready() -> void:
 	GrayBox.add_outdoor_lighting(self)
 	# Main lawn and a lower pit floor (fall into a gap and climb back out)
-	GrayBox.box(self, "Floor", Vector3(30, 0.5, 24), Vector3(0, -0.25, 4), Color.WHITE, "grass")
+	GrayBox.box(self, "Floor", Vector3(30, 0.5, 24), Vector3(0, -0.25, 4), LAWN, "grass")
 	GrayBox.box(self, "PitFloor", Vector3(30, 0.5, 14), Vector3(0, -3.25, -15), Color.WHITE, "dirt")
 	GrayBox.box(self, "PitStairs", Vector3(3, 3, 3), Vector3(-13, -1.5, -9.5), STONE, "rock")
 	# Stepping stones across the gap, and the far ledge
 	GrayBox.box(self, "Island1", Vector3(3, 0.5, 3), Vector3(0, -0.25, -10.5), STONE, "tiles")
 	GrayBox.box(self, "Island2", Vector3(3, 0.5, 3), Vector3(0, -0.25, -15), STONE, "tiles")
-	GrayBox.box(self, "FarLedge", Vector3(30, 0.5, 4), Vector3(0, -0.25, -20), Color.WHITE, "grass")
+	GrayBox.box(self, "FarLedge", Vector3(30, 0.5, 4), Vector3(0, -0.25, -20), LAWN, "grass")
 	# Pit walls so the gap reads as a dug-out trench, not floating slabs
 	GrayBox.box(self, "PitWallN", Vector3(30, 3, 0.4), Vector3(0, -1.5, -22.2), STONE, "rock")
 	_visual_box("PitFaceS", Vector3(30, 3, 0.1), Vector3(0, -1.75, -8.05), STONE, "rock")
@@ -116,7 +117,7 @@ func _garden() -> void:
 	var holder := Node3D.new()
 	holder.name = "Garden"
 	add_child(holder)
-	var lawn_mat := Surfaces.material("grass", Color(0.92, 0.95, 0.9))
+	var lawn_mat := Surfaces.material("grass", LAWN)
 	# four strips around the walls (not one big plane, which would cover the pit)
 	for r in [
 			[Vector3(-47.5, -0.02, 0), Vector2(65, 160)], [Vector3(47.5, -0.02, 0), Vector2(65, 160)],
@@ -130,6 +131,7 @@ func _garden() -> void:
 		holder.add_child(part)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
+	_meadow(holder)
 	var spots: Array[Vector3] = []
 	for i in 26:
 		var p := Vector3.ZERO
@@ -149,6 +151,67 @@ func _garden() -> void:
 		_bush(holder, Vector3(x, 0, z), rng)
 	for i in 6:
 		_bush(holder, Vector3(rng.randf_range(-13.5, 13.5), 0, 15.1), rng)
+
+
+## Grass tufts and wildflowers on the lawn (two MultiMeshes, no collision).
+func _meadow(parent: Node3D) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	var blade := CylinderMesh.new()
+	blade.top_radius = 0.0
+	blade.bottom_radius = 0.035
+	blade.height = 0.26
+	blade.radial_segments = 3
+	blade.rings = 1
+	var blade_mat := Art.paint(Color(0.3, 0.5, 0.17), 1.0)
+	blade_mat.vertex_color_use_as_albedo = true
+	blade.material = blade_mat
+	var flower := SphereMesh.new()
+	flower.radius = 0.08
+	flower.height = 0.11
+	flower.radial_segments = 6
+	flower.rings = 3
+	var flower_mat := Art.paint(Color.WHITE, 0.7)
+	flower_mat.vertex_color_use_as_albedo = true
+	flower.material = flower_mat
+	var blades: Array[Transform3D] = []
+	var blade_cols: Array[Color] = []
+	var flowers: Array[Transform3D] = []
+	var flower_cols: Array[Color] = []
+	var petals := [Color(1.0, 0.95, 0.8), Color(1.0, 0.8, 0.3), Color(1.0, 0.6, 0.75), Color(0.75, 0.7, 1.0)]
+	for i in 900:
+		# clumps: inside the courtyard (clear of the path) and scattered outside it
+		var c := Vector3(rng.randf_range(-14.2, 14.2), 0, rng.randf_range(-7.4, 15.4))
+		if i % 3 == 0:
+			c = Vector3(rng.randf_range(-40.0, 40.0), 0, rng.randf_range(-40.0, 40.0))
+			if absf(c.x) < 16.5 and c.z > -24.0 and c.z < 17.5:
+				continue
+		elif absf(c.x) < 1.6:
+			continue
+		var shade := Color(1, 1, 1).darkened(rng.randf_range(0.0, 0.3))
+		for k in rng.randi_range(3, 6):
+			var at := c + Vector3(rng.randf_range(-0.14, 0.14), 0, rng.randf_range(-0.14, 0.14))
+			var s := rng.randf_range(0.7, 1.5)
+			var b := Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3))).scaled(Vector3(1, s, 1))
+			blades.append(Transform3D(b, at + Vector3(0, 0.12 * s, 0)))
+			blade_cols.append(shade)
+		if i % 3 == 1:
+			flowers.append(Transform3D(Basis.IDENTITY, c + Vector3(rng.randf_range(-0.2, 0.2), 0.2, rng.randf_range(-0.2, 0.2))))
+			flower_cols.append(petals[rng.randi() % petals.size()])
+	for set_ in [[blade, blades, blade_cols, "Tufts"], [flower, flowers, flower_cols, "Flowers"]]:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = set_[0]
+		mm.instance_count = (set_[1] as Array).size()
+		for j in mm.instance_count:
+			mm.set_instance_transform(j, set_[1][j])
+			mm.set_instance_color(j, set_[2][j])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = set_[3]
+		mmi.multimesh = mm
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mmi)
 
 
 func _tree(parent: Node3D, pos: Vector3, rng: RandomNumberGenerator) -> void:
