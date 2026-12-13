@@ -4,7 +4,7 @@
 
 Companion to [GAME_DESIGN.md](GAME_DESIGN.md). Section numbers like "GDD §8" point there.
 
-**v0.3 changes:** the game is third person throughout (Heroes, and the Boss in the Throne Room; the Overseer view stays top-down). Added weapon chests, coins dropped by monsters, and naturally spawning monsters alongside the Boss's eggs.
+**v0.3 changes:** the game is third person throughout (Heroes, and the Boss in the Throne Room; the Overseer view stays top-down). Added weapon chests, coins dropped by monsters, naturally spawning monsters alongside the Boss's eggs, and the Wandering Shop: an invincible biomechanical beast that follows the Heroes with a witch shopkeeper riding it, selling tier 1 and 2 weapons for coins. Tier 3 weapons only come from chests.
 
 | | |
 |---|---|
@@ -76,7 +76,8 @@ Host-authoritative listen server: one player hosts, no dedicated server.
 | `FuzzyStats` | Speeds, jump, hearts, revive and bleed-out times |
 | `TrapDef` | Telegraph time, cooldown, damage, knockback, sight radius |
 | `EggDef` / `MonsterDef` | Hatch time, HP, speed, attacks, coin drops |
-| `WeaponDef` | Damage, reach, swing time, knockback, durability, chest weight |
+| `WeaponDef` | Tier (1–3), shop price, damage, reach, swing time, knockback, durability, chest weight |
+| `ShopDef` | The Wandering Shop: tiers sold, follow distance, speed, catch-up distance |
 | `SpawnTable` | Natural monster spawns per zone: monster weights, interval, cap |
 | `GizmoDef` | Effect, duration, uses |
 | `BossPerkDef` | Modifier type and amount |
@@ -253,8 +254,9 @@ Sizes are rough side-project effort: **S** a weekend or two, **M** a few weeks, 
 - Monster base: `NavigationAgent3D` plus a state machine (idle → chase → attack → stagger)
 - First 2 monsters: Biter and Brute
 - Natural spawns: rooms spawn monsters on their own from a `SpawnTable`, separate from the Boss's eggs and capped per Hero count
-- Monsters drop coins; Heroes pick them up (coins count toward Party Points until their use is decided)
-- Weapon chests open to give a weapon from `WeaponDef` weights; a weapon replaces the Bonk while it lasts
+- Monsters drop coins; Heroes pick them up
+- The Wandering Shop: an invincible biomechanical beast follows the Hero group, with the witch shopkeeper riding on top. Heroes spend coins there on tier 1 and tier 2 weapons
+- Weapon chests (placed randomly by the generator) hold tier 3 weapons, which can't be bought; a weapon replaces the Bonk until it breaks
 - Spawned and synced through `MultiplayerSpawner`
 - Hero bots and Boss bot (§2.9)
 

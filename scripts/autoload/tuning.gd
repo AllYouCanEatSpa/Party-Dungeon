@@ -14,6 +14,11 @@ var room_defs: Array[RoomDef] = []
 var match_rules: MatchRules
 ## Sorted by resource path
 var trap_defs: Array[TrapDef] = []
+var egg_defs: Array[EggDef] = []
+var monster_defs: Array[MonsterDef] = []
+var weapon_defs: Array[WeaponDef] = []
+var spawn_tables: Array[SpawnTable] = []
+var shop: ShopDef
 
 
 func _ready() -> void:
@@ -29,6 +34,45 @@ func reload() -> void:
 	for r in load_dir(TRAPS_DIR):
 		if r is TrapDef:
 			trap_defs.append(r)
+	egg_defs.clear()
+	for r in load_dir("res://data/eggs"):
+		egg_defs.append(r)
+	monster_defs.clear()
+	for r in load_dir("res://data/monsters"):
+		monster_defs.append(r)
+	weapon_defs.clear()
+	for r in load_dir("res://data/weapons"):
+		weapon_defs.append(r)
+	shop = _load_or_default("res://data/shop.tres", ShopDef) as ShopDef
+	spawn_tables.clear()
+	for r in load_dir("res://data/spawns"):
+		spawn_tables.append(r)
+
+
+static func _by_id(list: Array, id: String) -> Resource:
+	for r in list:
+		if r.id == id:
+			return r
+	return null
+
+
+func egg_def(id: String) -> EggDef:
+	return _by_id(egg_defs, id) as EggDef
+
+
+func monster_def(id: String) -> MonsterDef:
+	return _by_id(monster_defs, id) as MonsterDef
+
+
+func weapon_def(id: String) -> WeaponDef:
+	return _by_id(weapon_defs, id) as WeaponDef
+
+
+func spawn_table(zone: int) -> SpawnTable:
+	for t in spawn_tables:
+		if t.zone == zone:
+			return t
+	return null
 
 
 func trap_def(id: String) -> TrapDef:
@@ -49,6 +93,8 @@ func trap_pool() -> Array:
 ## Every .tres in a folder, sorted by path (export-safe: handles .remap).
 static func load_dir(dir: String) -> Array:
 	var out: Array = []
+	if not DirAccess.dir_exists_absolute(dir):
+		return out
 	var files := DirAccess.get_files_at(dir)
 	files.sort()
 	for f in files:

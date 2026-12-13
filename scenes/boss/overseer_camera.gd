@@ -10,6 +10,7 @@ var height := 26.0
 var bounds := AABB(Vector3(-50, 0, -50), Vector3(100, 4, 100))
 var overview := false
 var rules: MatchRules
+var boss_eggs: Node  ## BossEggs
 var _saved_focus := Vector3.ZERO
 var _saved_height := 26.0
 var _drag := false
@@ -59,10 +60,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("boss_overview"):
 		toggle_overview()
 	elif event.is_action_pressed("boss_fire"):
-		var t := trap_under_mouse(get_viewport().get_mouse_position())
+		var mouse := get_viewport().get_mouse_position()
+		var t := trap_under_mouse(mouse)
 		if t:
 			trap_clicked.emit(t)
 			t.request_fire()
+		elif boss_eggs and boss_eggs.selected >= 0:
+			var p := floor_under_mouse(mouse)
+			var ids: Array = boss_eggs.ids()
+			if p != Vector3.INF and boss_eggs.selected < ids.size():
+				boss_eggs.request_drop(ids[boss_eggs.selected], p)
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_MIDDLE:
 		_drag = event.pressed
 	elif event is InputEventMouseMotion and _drag:
@@ -102,3 +109,12 @@ func trap_under_mouse(mouse: Vector2) -> Trap:
 			best_d = d
 			best = t
 	return best
+
+
+func floor_under_mouse(mouse: Vector2) -> Vector3:
+	var from := project_ray_origin(mouse)
+	var q := PhysicsRayQueryParameters3D.create(from, from + project_ray_normal(mouse) * 500.0, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit and hit.normal.y > 0.7:
+		return hit.position
+	return Vector3.INF

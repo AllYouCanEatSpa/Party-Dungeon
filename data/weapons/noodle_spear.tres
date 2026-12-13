@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "noodle_spear"
+display_name = "Noodle Spear"
+shape = 2
+color = Color(0.5, 1, 0.5, 1)
+damage = 1
+reach = 2.0
+radius = 0.6
+cooldown = 0.45
+knockback = 6.0
+lift = 3.0
+durability = 14
+tier = 1
+price = 6
+chest_weight = 0.0

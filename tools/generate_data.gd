@@ -29,6 +29,8 @@ func _defaults() -> Array:
 	out.append(["res://data/match_rules.tres", MatchRules.new()])
 	for t in _trap_defaults():
 		out.append(["res://data/traps/%s.tres" % t.id, t])
+	for e in _phase5_defaults():
+		out.append(e)
 	return out
 
 
@@ -79,6 +81,108 @@ func _trap_defaults() -> Array:
 	door.sight_radius = 3.5
 	door.icon_color = Color(0.5, 0.4, 0.9)
 	out.append(door)
+	return out
+
+
+func _phase5_defaults() -> Array:
+	var out: Array = []
+	var biter_egg := EggDef.new()
+	biter_egg.id = "biter_egg"
+	biter_egg.display_name = "Biter Egg"
+	biter_egg.monster_id = "biter"
+	biter_egg.supply_share = 0.6
+	biter_egg.hatch_time = 7.0
+	biter_egg.hits_to_smash = 1
+	biter_egg.spot_color = Color(0.4, 0.75, 0.3)
+	out.append(["res://data/eggs/biter_egg.tres", biter_egg])
+	var brute_egg := EggDef.new()
+	brute_egg.id = "brute_egg"
+	brute_egg.display_name = "Brute Egg"
+	brute_egg.monster_id = "brute"
+	brute_egg.supply_share = 0.4
+	brute_egg.hatch_time = 10.0
+	brute_egg.hits_to_smash = 3
+	brute_egg.size = 0.75
+	brute_egg.spot_color = Color(0.8, 0.35, 0.3)
+	out.append(["res://data/eggs/brute_egg.tres", brute_egg])
+
+	var biter := MonsterDef.new()
+	biter.id = "biter"
+	biter.display_name = "Biter"
+	biter.hp = 2
+	biter.speed = 5.0
+	biter.radius = 0.3
+	biter.height = 0.6
+	biter.color = Color(0.4, 0.75, 0.3)
+	biter.attack_range = 1.0
+	biter.attack_windup = 0.35
+	biter.attack_cooldown = 1.0
+	biter.damage = 1
+	biter.knockback = 4.0
+	biter.coins_min = 1
+	biter.coins_max = 2
+	out.append(["res://data/monsters/biter.tres", biter])
+	var brute := MonsterDef.new()
+	brute.id = "brute"
+	brute.display_name = "Brute"
+	brute.hp = 6
+	brute.speed = 2.6
+	brute.radius = 0.6
+	brute.height = 1.6
+	brute.color = Color(0.8, 0.35, 0.3)
+	brute.aggro_range = 8.0
+	brute.attack_range = 1.6
+	brute.attack_windup = 0.8
+	brute.attack_cooldown = 2.0
+	brute.damage = 1
+	brute.knockback = 11.0
+	brute.lift = 5.0
+	brute.stagger_time = 0.35
+	brute.knockback_taken_mult = 0.35
+	brute.coins_min = 3
+	brute.coins_max = 6
+	out.append(["res://data/monsters/brute.tres", brute])
+
+	var weapons := [
+		# id, name, shape, color, tier, price, damage, reach, radius, cooldown, knockback, lift, durability, chest_weight
+		["foam_sword", "Foam Sword", WeaponDef.Shape.SWORD, Color(0.4, 0.7, 1.0), 1, 5, 1, 1.2, 0.8, 0.3, 7.0, 3.0, 16, 0.0],
+		["noodle_spear", "Noodle Spear", WeaponDef.Shape.SPEAR, Color(0.5, 1.0, 0.5), 1, 6, 1, 2.0, 0.6, 0.45, 6.0, 3.0, 14, 0.0],
+		["squeaky_hammer", "Squeaky Hammer", WeaponDef.Shape.HAMMER, Color(1.0, 0.5, 0.6), 2, 12, 2, 1.0, 1.0, 0.75, 12.0, 6.0, 12, 0.0],
+		["bonk_mace", "Bonk Mace", WeaponDef.Shape.HAMMER, Color(0.75, 0.55, 1.0), 2, 14, 2, 1.3, 0.9, 0.55, 9.0, 4.0, 14, 0.0],
+		["thunder_mallet", "Thunder Mallet", WeaponDef.Shape.HAMMER, Color(1.0, 0.9, 0.2), 3, 0, 4, 1.2, 1.3, 0.8, 16.0, 7.0, 10, 1.0],
+		["glitter_glaive", "Glitter Glaive", WeaponDef.Shape.SPEAR, Color(1.0, 0.6, 1.0), 3, 0, 3, 2.4, 0.9, 0.4, 9.0, 4.0, 18, 1.0],
+	]
+	for w in weapons:
+		var d := WeaponDef.new()
+		d.id = w[0]
+		d.display_name = w[1]
+		d.shape = w[2]
+		d.color = w[3]
+		d.tier = w[4]
+		d.price = w[5]
+		d.damage = w[6]
+		d.reach = w[7]
+		d.radius = w[8]
+		d.cooldown = w[9]
+		d.knockback = w[10]
+		d.lift = w[11]
+		d.durability = w[12]
+		d.chest_weight = w[13]
+		out.append(["res://data/weapons/%s.tres" % d.id, d])
+	out.append(["res://data/shop.tres", ShopDef.new()])
+
+	var z1 := SpawnTable.new()
+	z1.zone = 1
+	z1.monster_ids = ["biter"]
+	z1.weights = [1.0]
+	z1.interval = 16.0
+	out.append(["res://data/spawns/zone_1.tres", z1])
+	var z2 := SpawnTable.new()
+	z2.zone = 2
+	z2.monster_ids = ["biter", "brute"]
+	z2.weights = [3.0, 1.0]
+	z2.interval = 12.0
+	out.append(["res://data/spawns/zone_2.tres", z2])
 	return out
 
 

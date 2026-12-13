@@ -4,6 +4,9 @@ extends Control
 ## Egg hotbar and perks arrive in later phases.
 
 var camera: OverseerCamera
+var boss_eggs: BossEggs
+var _toast := ""
+var _toast_t := 0.0
 var _info: Label
 var _hint: Label
 
@@ -18,7 +21,8 @@ func _ready() -> void:
 	_hint = Label.new()
 	_hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_hint.position = Vector2(24, -60)
-	_hint.text = "WASD pan · wheel zoom · Tab overview · click a trap to spring it · Z X C R G H react"
+	_hint.text = "WASD pan · wheel zoom · Tab overview · click a trap to spring it · 1-6 pick an egg, click the floor to drop it · Z X C R G H react"
+	Events.egg_fizzled.connect(func(_p): _toast = "Too close to a Hero, the egg fizzled (refunded)"; _toast_t = 2.5)
 	_hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
 	add_child(_hint)
 
@@ -29,6 +33,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	for i in Game.BOSS_EMOTES.size():
 		if event.is_action_pressed("boss_emote_%d" % (i + 1)):
 			Game.send_boss_emote(i)
+	if boss_eggs:
+		for i in 6:
+			if event.is_action_pressed("egg_slot_%d" % (i + 1)) and i < boss_eggs.ids().size():
+				boss_eggs.selected = -1 if boss_eggs.selected == i else i
 
 
 func _process(_delta: float) -> void:
@@ -50,6 +58,22 @@ func _draw() -> void:
 	if camera == null or not camera.current:
 		return
 	var font := get_theme_default_font()
+	_toast_t -= get_process_delta_time()
+	if _toast_t > 0.0:
+		draw_string(font, Vector2(size.x / 2 - 220, 90), _toast, HORIZONTAL_ALIGNMENT_CENTER, 440, 18, Color(1, 0.8, 0.5))
+	# egg hotbar
+	if boss_eggs:
+		var ids: Array = boss_eggs.ids()
+		var x0 := size.x / 2 - ids.size() * 60
+		for i in ids.size():
+			var def := Tuning.egg_def(ids[i])
+			var rect := Rect2(x0 + i * 120, size.y - 130, 110, 70)
+			draw_rect(rect, Color(0, 0, 0, 0.55))
+			if boss_eggs.selected == i:
+				draw_rect(rect, Color(1, 0.85, 0.3), false, 3.0)
+			draw_circle(rect.position + Vector2(25, 35), 16, def.spot_color)
+			draw_string(font, rect.position + Vector2(48, 30), "x%d" % boss_eggs.supply.get(ids[i], 0), HORIZONTAL_ALIGNMENT_LEFT, -1, 20)
+			draw_string(font, rect.position + Vector2(6, 64), "%d %s" % [i + 1, def.display_name], HORIZONTAL_ALIGNMENT_LEFT, 104, 12)
 	for n in get_tree().get_nodes_in_group(Trap.GROUP):
 		var trap := n as Trap
 		if camera.is_position_behind(trap.global_position):

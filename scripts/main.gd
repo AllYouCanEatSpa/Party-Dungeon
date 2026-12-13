@@ -1,3 +1,4 @@
+class_name GameMain
 extends Node
 ## Root of the game. Builds the scene tree from DEVELOPMENT_PHASES.md §2.7,
 ## shows the lobby, and loads a level on every peer when a session starts.
@@ -8,8 +9,18 @@ var world: Node3D
 var dungeon: Node3D
 var players: Node3D
 var props: Node3D
+var eggs: Node3D
+var monsters: Node3D
+var pickups: Node3D
 var player_spawner: MultiplayerSpawner
 var prop_spawner: MultiplayerSpawner
+var egg_spawner: MultiplayerSpawner
+var monster_spawner: MultiplayerSpawner
+var pickup_spawner: MultiplayerSpawner
+var boss_eggs: BossEggs
+var natural_spawner: NaturalSpawner
+var shop_ui: ShopUI
+var _spawn_counter := 0
 var hero_camera: HeroCamera
 var ui: CanvasLayer
 var hero_hud: HeroHUD
@@ -23,15 +34,35 @@ var crowning_ui: CrowningUI
 var _downed_for := 0.0
 
 
+const GROUP := &"game_main"
+
+
+## The running Main node (works wherever it sits in the tree, e.g. under tests).
+static func find(tree: SceneTree) -> GameMain:
+	return tree.get_first_node_in_group(GROUP) as GameMain
+
+
 func _ready() -> void:
+	add_to_group(GROUP)
 	world = _add(self, Node3D.new(), "World")
 	dungeon = _add(world, Node3D.new(), "Dungeon")
 	players = _add(world, Node3D.new(), "Players")
-	_add(world, Node3D.new(), "Monsters")
-	_add(world, Node3D.new(), "Eggs")
+	monsters = _add(world, Node3D.new(), "Monsters")
+	eggs = _add(world, Node3D.new(), "Eggs")
 	props = _add(world, Node3D.new(), "Props")
+	pickups = _add(world, Node3D.new(), "Pickups")
+	_add(world, Fx.new(), "Fx")
 	player_spawner = _make_spawner("PlayerSpawner", players, _spawn_player)
 	prop_spawner = _make_spawner("PropSpawner", props, _spawn_prop)
+	egg_spawner = _make_spawner("EggSpawner", eggs, _spawn_egg_node)
+	monster_spawner = _make_spawner("MonsterSpawner", monsters, _spawn_monster_node)
+	pickup_spawner = _make_spawner("PickupSpawner", pickups, _spawn_pickup_node)
+	boss_eggs = BossEggs.new()
+	boss_eggs.main = self
+	_add(world, boss_eggs, "BossEggs")
+	natural_spawner = NaturalSpawner.new()
+	natural_spawner.main = self
+	_add(world, natural_spawner, "NaturalSpawner")
 	hero_camera = _add(self, HeroCamera.new(), "HeroCamera")
 	overseer = _add(self, OverseerCamera.new(), "OverseerCamera")
 	overseer.deactivate()
@@ -45,6 +76,10 @@ func _ready() -> void:
 	boss_hud.camera = overseer
 	boss_hud.visible = false
 	crowning_ui = _add(ui, CrowningUI.new(), "Crowning")
+	shop_ui = _add(ui, ShopUI.new(), "Shop")
+	overseer.boss_eggs = boss_eggs
+	boss_hud.boss_eggs = boss_eggs
+	Events.egg_hatched.connect(func(_egg, monster_id, pos): if multiplayer.is_server(): spawn_monster(monster_id, pos, false))
 	var overlay := DebugOverlay.new()
 	overlay.main = self
 	_add(ui, overlay, "DebugOverlay")
@@ -133,6 +168,9 @@ func _on_session_started(level_name: String, seed_value: int) -> void:
 		if level.has_method("prop_spawns"):
 			for d in level.prop_spawns():
 				prop_spawner.spawn(d)
+		if level is DungeonLevel and not monsters.has_node("ShopBeast"):
+			var sp := (level as DungeonLevel).spawn_point(0) + Vector3(0, 0, 3.0)
+			monster_spawner.spawn({"kind": "shop", "pos": sp, "name": "ShopBeast"})
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
 
@@ -154,7 +192,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_session_ended() -> void:
-	for n in players.get_children() + props.get_children():
+	for n in players.get_children() + props.get_children() + eggs.get_children() + monsters.get_children() + pickups.get_children():
 		n.queue_free()
 	if level:
 		level.queue_free()
@@ -179,11 +217,15 @@ func _on_state_entered(state_name: StringName, _d: Dictionary) -> void:
 				var boss_fuzzy := players.get_node_or_null(str(Game.boss_id))
 				if boss_fuzzy:
 					boss_fuzzy.queue_free()
+				boss_eggs.reset_supply(Game.hero_ids().size())
+				natural_spawner.reset()
 			if dl:
 				dl.apply_boss_decor(Net.player_color(Game.boss_id))
 				dl.set_start_barriers(true)
 			if Game.local_is_boss():
 				_use_boss_view()
+				if LaunchArgs.has("bot") and not has_node("BossBot"):
+					_add(self, BossBot.new(), "BossBot")
 		&"RUN":
 			if dl:
 				dl.set_start_barriers(false)
@@ -239,13 +281,60 @@ func _spawn_player(d: Dictionary) -> Node:
 
 func _attach_local_controls(f: Fuzzy) -> void:
 	if LaunchArgs.has("bot"):
-		_add(f, WanderBot.new(), "Bot")
+		_add(f, HeroBot.new() if Game.level == "dungeon" else WanderBot.new(), "Bot")
 	else:
 		var pi := PlayerInput.new()
 		pi.camera = hero_camera
 		_add(f, pi, "PlayerInput")
 	hero_camera.target = f
 	hero_hud.fuzzy = f
+
+
+# --- Eggs, monsters, pickups (host calls these; spawners replicate) ------------------
+
+func _next_name(prefix: String) -> String:
+	_spawn_counter += 1
+	return "%s%d" % [prefix, _spawn_counter]
+
+
+func spawn_egg(egg_id: String, pos: Vector3) -> void:
+	egg_spawner.spawn({"id": egg_id, "pos": pos, "name": _next_name("Egg")})
+
+
+func spawn_monster(monster_id: String, pos: Vector3, natural: bool) -> void:
+	monster_spawner.spawn({"kind": "monster", "id": monster_id, "pos": pos, "natural": natural, "name": _next_name("Monster")})
+
+
+func spawn_pickup(d: Dictionary) -> void:
+	var data := d.duplicate()
+	data["name"] = _next_name("Coin" if d.get("kind", "coin") == "coin" else "Weapon")
+	pickup_spawner.spawn(data)
+
+
+func _spawn_egg_node(d: Dictionary) -> Node:
+	var e := Egg.new()
+	e.def = Tuning.egg_def(d.id)
+	e.name = d.name
+	e.position = d.pos
+	return e
+
+
+func _spawn_monster_node(d: Dictionary) -> Node:
+	if d.get("kind", "monster") == "shop":
+		var s := ShopBeast.new()
+		s.name = d.name
+		s.position = d.pos
+		return s
+	var m := Monster.new()
+	m.def = Tuning.monster_def(d.id)
+	m.natural = d.natural
+	m.name = d.name
+	m.position = d.pos
+	return m
+
+
+func _spawn_pickup_node(d: Dictionary) -> Node:
+	return Pickup.from_data(d, d.name)
 
 
 func _spawn_prop(d: Dictionary) -> Node:

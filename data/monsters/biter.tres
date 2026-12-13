@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="MonsterDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/monster_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "biter"
+display_name = "Biter"
+hp = 2
+speed = 5.0
+radius = 0.3
+height = 0.6
+color = Color(0.4, 0.75, 0.3, 1)
+aggro_range = 9.0
+give_up_range = 16.0
+sight_radius = 5.0
+attack_range = 1.0
+attack_windup = 0.35
+attack_cooldown = 1.0
+damage = 1
+knockback = 4.0
+lift = 3.0
+stagger_time = 0.6
+knockback_taken_mult = 1.0
+coins_min = 1
+coins_max = 2
