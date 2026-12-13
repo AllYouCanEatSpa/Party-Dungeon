@@ -21,7 +21,8 @@ var last_hit_by := 0
 var _timer := 0.0
 var _cooldown := 0.0
 var _repath := 0.0
-var _body: MeshInstance3D
+var _body: Node3D
+var look: MonsterLook
 var _mat: StandardMaterial3D
 var _flash := 0.0
 
@@ -40,35 +41,9 @@ func _ready() -> void:
 	col.shape = shape
 	col.position.y = shape.height / 2
 	add_child(col)
-	_body = MeshInstance3D.new()
-	var m := CapsuleMesh.new()
-	m.radius = def.radius
-	m.height = shape.height
-	_body.mesh = m
-	_body.position.y = shape.height / 2
-	_mat = StandardMaterial3D.new()
-	_mat.albedo_color = def.color
-	_mat.emission_enabled = true
-	_mat.emission = Color.BLACK
-	_body.material_override = _mat
-	add_child(_body)
-	for side in [-1.0, 1.0]:
-		var eye := MeshInstance3D.new()
-		var em := SphereMesh.new()
-		em.radius = def.radius * 0.28
-		em.height = def.radius * 0.56
-		eye.mesh = em
-		eye.material_override = GrayBox.material(Color(1, 0.95, 0.4))
-		eye.position = Vector3(side * def.radius * 0.4, shape.height * 0.3, -def.radius * 0.85)
-		_body.add_child(eye)
-	var teeth := MeshInstance3D.new()
-	var tm := PrismMesh.new()
-	tm.size = Vector3(def.radius * 1.2, def.radius * 0.35, 0.08)
-	teeth.mesh = tm
-	teeth.rotation_degrees.z = 180
-	teeth.material_override = GrayBox.material(Color.WHITE)
-	teeth.position = Vector3(0, shape.height * 0.05, -def.radius * 0.95)
-	_body.add_child(teeth)
+	look = MonsterLook.new()
+	_body = look.build(self, def)
+	_mat = look.skin
 	agent = NavigationAgent3D.new()
 	agent.radius = def.radius
 	agent.height = shape.height
@@ -167,7 +142,8 @@ func _process(delta: float) -> void:
 	if state == State.ATTACK:
 		glow = Color(1, 0.3, 0.1) * 0.8  # windup telegraph
 	_mat.emission = glow + Color(1, 1, 1) * _flash
-	_body.scale = Vector3.ONE * (1.0 + (0.15 if state == State.ATTACK else 0.0))
+	var v := velocity if multiplayer.is_server() else (net_pos - global_position) * 8.0
+	look.animate(delta, Vector2(v.x, v.z).length(), int(state))
 
 
 func _find_target(range_m: float) -> Fuzzy:

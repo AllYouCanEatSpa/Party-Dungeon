@@ -367,6 +367,8 @@ func bonk() -> Array:
 	var w := weapon()
 	_bonk_cd = w.cooldown if w else stats.bonk_cooldown
 	_squash = 0.8
+	if look_parts:
+		look_parts.punch()
 	Sfx.play("bonk", global_position)
 	make_noise(0.7)
 	if _weapon_mesh:
@@ -941,6 +943,8 @@ func _apply_ghost_look(on: bool) -> void:
 		return
 	_body_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if on else BaseMaterial3D.TRANSPARENCY_DISABLED
 	_body_mat.albedo_color = Color(fur_color, 0.35) if on else fur_color
+	if look_parts:
+		look_parts.set_ghost(on, fur_color)
 	for s in fur_shells:
 		s.visible = not on
 	# ghosts drift through teammates and monsters but still walk on floors
@@ -1094,9 +1098,7 @@ func _build_body() -> void:
 	visual.position.y = stats.height * 0.5
 	add_child(visual)
 
-	var mesh := CapsuleMesh.new()
-	mesh.radius = stats.radius
-	mesh.height = stats.height
+	var mesh := FuzzyLook.body_mesh(stats.radius, stats.height)
 	body_mesh = MeshInstance3D.new()
 	body_mesh.name = "Body"
 	body_mesh.mesh = mesh
@@ -1108,25 +1110,20 @@ func _build_body() -> void:
 	body_mesh.material_override = _body_mat
 	visual.add_child(body_mesh)
 	_add_fur(mesh)
+	look_parts = FuzzyLook.new()
+	look_parts.build(body_mesh, _body_mat, fur_color, stats.radius, stats.height, is_boss_form)
 
 	var look := Cosmetics.sanitize(cosmetics)
 	Cosmetics.add_pattern(visual, look.pattern, stats.radius, stats.height, fur_color)
+	var eye_r := stats.radius * 0.3
 	for side in [-1.0, 1.0]:
-		var eye := _add_googly_eye(Vector3(side * stats.radius * 0.42, stats.height * 0.22, -stats.radius * 0.88))
+		var eye := _add_googly_eye(Vector3(side * stats.radius * 0.36, stats.height * 0.24, -stats.radius * 0.8), eye_r)
 		Cosmetics.add_eye_style(eye, look.eyes, side)
 	if not is_boss_form:
-		_hat = Cosmetics.add_hat(visual, look.hat, stats.height * 0.5 - 0.02, fur_color)
+		_hat = Cosmetics.add_hat(visual, look.hat, stats.height * 0.5 - 0.04, fur_color)
 
 	if is_boss_form:
-		var crown := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.3
-		cm.bottom_radius = 0.24
-		cm.height = 0.25
-		crown.mesh = cm
-		crown.material_override = GrayBox.material(Color(1, 0.82, 0.2))
-		crown.position.y = stats.height * 0.5 + 0.12
-		visual.add_child(crown)
+		visual.add_child(_boss_crown(stats.radius, stats.height * 0.5 - 0.02))
 
 	name_tag = Label3D.new()
 	name_tag.name = "NameTag"
@@ -1142,8 +1139,29 @@ func _build_body() -> void:
 	add_child(name_tag)
 
 
+## A chunky gold crown with points and gems for the Boss form.
+static func _boss_crown(r: float, top: float) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Crown"
+	root.position.y = top
+	var gold := Art.shiny(Art.GOLD, 0.25)
+	Art.cyl(root, r * 0.62, r * 0.56, r * 0.3, Vector3(0, r * 0.12, 0), gold, Vector3.ZERO, 16)
+	Art.torus(root, r * 0.52, r * 0.64, Vector3(0, 0.0, 0), gold)
+	for k in 6:
+		var a := TAU * k / 6.0
+		var at := Vector3(cos(a) * r * 0.56, r * 0.42, sin(a) * r * 0.56)
+		Art.cyl(root, 0.0, r * 0.14, r * 0.4, at, gold, Vector3.ZERO, 4)
+		Art.ball(root, r * 0.07, at + Vector3(0, r * 0.22, 0), gold)
+		var gem: Color = [Color(1.0, 0.2, 0.3), Color(0.3, 0.6, 1.0), Color(0.4, 1.0, 0.5)][k % 3]
+		Art.ball(root, r * 0.08, Vector3(cos(a + 0.52) * r * 0.6, r * 0.12, sin(a + 0.52) * r * 0.6), Art.lit(gem, 1.2, 0.1))
+	Art.ball(root, r * 0.5, Vector3(0, r * 0.15, 0), Art.mat(&"fabric", Color(0.6, 0.1, 0.2), false), Vector3(1, 0.7, 1))
+	return root
+
+
 func set_fur_color(c: Color) -> void:
 	fur_color = c
+	if look_parts:
+		look_parts.set_color(c)
 	if _body_mat:
 		_body_mat.albedo_color = c
 	for s in fur_shells:
@@ -1152,12 +1170,14 @@ func set_fur_color(c: Color) -> void:
 
 # --- Fur and juice (Phase 10 placeholders) --------------------------------------------
 
-const FUR_SHELLS := 6
+const FUR_SHELLS := 12
 static var _fur_material: ShaderMaterial
 ## Off = flat bodies (cheaper). Phase 11 settings flip this.
 static var fur_enabled := true
 var fur_shells: Array[MeshInstance3D] = []
+var look_parts: FuzzyLook
 var _hitstop := 0.0
+var _eye_r := 0.12
 var _anim_t := 0.0
 
 
@@ -1190,24 +1210,13 @@ func _on_hurt_fx() -> void:
 		Events.camera_shake.emit(0.25)
 
 
-func _add_googly_eye(pos: Vector3) -> MeshInstance3D:
-	var white := MeshInstance3D.new()
-	var white_mesh := SphereMesh.new()
-	white_mesh.radius = 0.12
-	white_mesh.height = 0.24
-	white.mesh = white_mesh
-	white.material_override = GrayBox.material(Color.WHITE)
-	white.position = pos
-	visual.add_child(white)
-
-	var pupil := MeshInstance3D.new()
-	var pupil_mesh := SphereMesh.new()
-	pupil_mesh.radius = 0.055
-	pupil_mesh.height = 0.11
-	pupil.mesh = pupil_mesh
-	pupil.material_override = GrayBox.material(Color(0.05, 0.05, 0.05))
-	pupil.position = Vector3(0, 0, -0.085)
-	white.add_child(pupil)
+func _add_googly_eye(pos: Vector3, r: float = 0.12) -> MeshInstance3D:
+	_eye_r = r
+	var white := Art.ball(visual, r, pos, Art.paint(Color.WHITE, 0.15))
+	white.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Art.torus(white, r * 0.86, r * 1.06, Vector3(0, 0, r * 0.2), Art.paint(fur_color.darkened(0.5), 0.8), Vector3(PI / 2, 0, 0))
+	var pupil := Art.ball(white, r * 0.5, Vector3(0, 0, -r * 0.7), Art.paint(Color(0.05, 0.05, 0.07), 0.1), Vector3(1, 1, 0.5))
+	Art.ball(pupil, r * 0.16, Vector3(r * 0.14, r * 0.16, -r * 0.42), Art.glow(Color.WHITE, 1.0))
 	_pupils.append(pupil)
 	_pupil_velocity.append(Vector3.ZERO)
 	return white
@@ -1259,6 +1268,12 @@ func _animate_body(delta: float) -> void:
 		_:
 			visual.quaternion = visual.quaternion.slerp(_pose_rotation(), 1.0 - exp(-12 * delta))
 			visual.position.y = lerpf(visual.position.y, stats.height * 0.5 + _pose_lift(), 1.0 - exp(-12 * delta))
+	if look_parts:
+		var v := velocity if is_multiplayer_authority() else net_vel
+		var ground_speed := Vector2(v.x, v.z).length()
+		var grounded := is_on_floor() if is_multiplayer_authority() else absf(v.y) < 1.0
+		look_parts.animate(delta, _anim_t, ground_speed, clampf(ground_speed / maxf(stats.sprint_speed, 0.1), 0.0, 1.0),
+				grounded or state == State.GHOST, v.y, _emote_t > 0.0, state == State.DOWNED or state == State.TUMBLE or state == State.CARRIED)
 	# squash & stretch, get-up shake
 	_squash = lerpf(_squash, 0.0, 1.0 - exp(-10 * delta))
 	_shake = maxf(_shake - delta * 2.5, 0.0)
@@ -1306,13 +1321,13 @@ func _pose_lift() -> float:
 func _wobble_eyes(delta: float) -> void:
 	var local_vel := global_transform.basis.inverse() * velocity
 	for i in _pupils.size():
-		var rest := Vector3(0, -0.02, -0.085)
+		var rest := Vector3(0, -_eye_r * 0.15, -_eye_r * 0.7)
 		var p := _pupils[i].position
 		var accel := (rest - p) * 120.0 - _pupil_velocity[i] * 8.0 - local_vel * 0.6
 		_pupil_velocity[i] += accel * delta
 		p += _pupil_velocity[i] * delta
-		var flat := Vector2(p.x, p.y).limit_length(0.05)
-		_pupils[i].position = Vector3(flat.x, flat.y, -0.085)
+		var flat := Vector2(p.x, p.y).limit_length(_eye_r * 0.42)
+		_pupils[i].position = Vector3(flat.x, flat.y, -_eye_r * 0.7)
 
 
 # --- Debug / cheats (host -> owner) ------------------------------------------------
