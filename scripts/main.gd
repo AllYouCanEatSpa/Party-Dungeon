@@ -56,6 +56,7 @@ func _ready() -> void:
 	pickups = _add(world, Node3D.new(), "Pickups")
 	_add(world, Fx.new(), "Fx")
 	_add(world, Pings.new(), "Pings")
+	_add(world, Projectiles.new(), "Projectiles")
 	hero_life = HeroLife.new()
 	hero_life.main = self
 	_add(world, hero_life, "HeroLife")

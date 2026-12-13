@@ -65,6 +65,9 @@ var gizmo_uses := 0
 ## Host-owned: ghosts collect energy from orbs and spend it on healing spells
 var ghost_energy := 0
 var _heal_cd := 0.0
+var _last_shot_time := -100.0
+var _shot_tokens := 3.0
+var _weapon_rest := Vector3.ZERO
 ## Host: what last hurt this Fuzzy (for the match log)
 var last_damage_cause := ""
 var stamina: float = 0.0
@@ -309,7 +312,15 @@ func _apply_gravity(delta: float) -> void:
 
 
 func _handle_actions() -> void:
-	if input.consume_bonk():
+	var w := weapon()
+	if w and w.is_ranged() and not is_boss_form:
+		var pulled := input.consume_bonk()
+		if held:
+			if pulled:
+				throw_held()
+		elif (pulled or (w.auto_fire and input.bonk_held)) and _bonk_cd <= 0.0:
+			fire()
+	elif input.consume_bonk():
 		if held:
 			throw_held()
 		elif _bonk_cd <= 0.0:
@@ -358,6 +369,47 @@ func bonk() -> Array:
 		hits.append(collider)
 		bonked.emit(collider)
 	return hits
+
+
+## Owner: shoot the ranged weapon. The host makes the actual shots.
+func fire() -> void:
+	var w := weapon()
+	if w == null or not w.is_ranged():
+		return
+	_bonk_cd = w.cooldown
+	make_noise(0.6 if w.shape == WeaponDef.Shape.BOW or w.shape == WeaponDef.Shape.CROSSBOW else 1.0)
+	if _weapon_mesh:
+		var tw := create_tween()
+		tw.tween_property(_weapon_mesh, "position:z", _weapon_rest.z + 0.12, 0.03)
+		tw.tween_property(_weapon_mesh, "position:z", _weapon_rest.z, 0.08)
+	var origin := global_position + Vector3.UP * stats.height * 0.55 + forward() * (stats.radius + 0.25)
+	var dir := Projectiles.aim_dir(get_tree(), self, w, origin)
+	Net.send(1, self, &"_srv_fire", [origin, dir, randi()])
+
+
+@rpc("any_peer", "reliable")
+func _srv_fire(origin: Vector3, dir: Vector3, seed_value: int) -> void:
+	if not multiplayer.is_server() or not _sender_owns_me() or state != State.NORMAL:
+		return
+	var w := weapon()
+	var p := Projectiles.find(get_tree())
+	if w == null or not w.is_ranged() or p == null or weapon_uses <= 0:
+		return
+	# rate limit with a little burst allowance, so packets bunched up by the
+	# network still count but nobody fires faster than the weapon allows
+	var now := float(Engine.get_physics_frames()) / Engine.physics_ticks_per_second
+	_shot_tokens = minf(_shot_tokens + (now - _last_shot_time) / maxf(w.cooldown, 0.01), 3.0)
+	_last_shot_time = now
+	if _shot_tokens < 1.0:
+		return
+	_shot_tokens -= 1.0
+	if origin.distance_to(global_position) > 3.0:
+		origin = global_position + Vector3.UP * stats.height * 0.55
+	p.host_fire(self, w, origin, dir.normalized(), seed_value)
+	weapon_uses -= 1
+	if weapon_uses <= 0:
+		weapon_id = ""
+		Fx.puff(get_tree(), global_position + Vector3.UP, w.color)
 
 
 ## Host resolves a bonk: Fuzzies get knocked back (never hurt), props get shoved,
@@ -600,7 +652,10 @@ func _refresh_weapon_visual() -> void:
 	if def == null or visual == null:
 		return
 	_weapon_mesh = WeaponVisual.build(def)
-	_weapon_mesh.position = Vector3(stats.radius + 0.1, 0.0, -0.15)
+	_weapon_rest = Vector3(stats.radius + 0.1, 0.0, -0.15)
+	if def.shape == WeaponDef.Shape.ROCKET_POD:
+		_weapon_rest = Vector3(stats.radius * 0.7, stats.height * 0.45, 0.1)  # on the shoulder
+	_weapon_mesh.position = _weapon_rest
 	visual.add_child(_weapon_mesh)
 
 

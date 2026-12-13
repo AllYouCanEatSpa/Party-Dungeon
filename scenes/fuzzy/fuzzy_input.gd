@@ -9,6 +9,7 @@ var sprint := false
 var jump := false
 var bonk := false
 var grab := false
+var bonk_held := false  ## held down: automatic weapons keep firing
 var grab_held := false  ## held down: reviving a downed teammate
 var use_gizmo := false
 var ping := false

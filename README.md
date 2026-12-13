@@ -56,7 +56,7 @@ Host, pick **Match** in the lobby, choose a crown mode (rotate, random, voluntee
 
 | Pick an egg / drop it | 1–6, then click a floor spot at least 3 m from every Hero (too close and it fizzles, refunded) |
 
-Heroes bonk eggs to smash them (Brute eggs take three hits), or grab and throw them. Monsters drop coins. Spend coins at the **Wandering Shop**, the biomechanical beast that follows the group with Hexa the witch on its back: walk up and press grab. It sells tier 1 and 2 weapons. Tier 3 weapons are only in chests around the dungeon (press grab at a chest). Rooms also spawn monsters on their own ahead of the group.
+Heroes bonk eggs to smash them (Brute eggs take three hits), or grab and throw them. Monsters drop coins. Spend coins at the **Wandering Shop**, the biomechanical beast that follows the group with Hexa the witch on its back: walk up and press grab. It sells tier 1 weapons (Sword, Dagger, Bow) and tier 2 weapons (Heavy Crossbow, Repeater Crossbow). Tier 3 weapons are only in chests around the dungeon (press grab at a chest): lock-on **Rocket Pods** on your shoulder (a red reticle shows the lock), the **Machine Gun** and **Minigun** (hold Bonk to keep firing) and the **Shotgun**. Ranged weapons fire with Bonk, gently auto-aim at whatever is straight ahead, fly through teammates, and run out of ammo. Rocket blasts hurt monsters, eggs and the Boss, and just shove Heroes. Rooms also spawn monsters on their own ahead of the group.
 
 Heroes are only visible to the Boss near ready traps or while making noise (sprinting, jumping, bonking, throwing). Where the Boss is looking, Heroes see a ghostly eye.
 

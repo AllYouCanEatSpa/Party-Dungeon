@@ -235,14 +235,14 @@ func test_ghost_orbs_and_healing_spell() -> void:
 	var f := await _sandbox(12)
 	Game.boss_id = 99
 	Game.state = &"RUN"
-	f.equip_weapon("foam_sword")
+	f.equip_weapon("sword")
 	f.equip_gizmo("cork")
 	f.make_ghost()
 	await physics_frames(3)
 	check_eq(f.state, Fuzzy.State.GHOST)
 	check_eq(f.weapon_id, "", "ghosts lose their weapon")
 	check_eq(f.gizmo_id, "", "ghosts lose their gizmo")
-	f.equip_weapon("foam_sword")
+	f.equip_weapon("sword")
 	check_eq(f.weapon_id, "", "ghosts can't pick up weapons")
 	# Orbs: only ghosts see them, touching one gives energy
 	Pickup.spawn(tree, {"kind": "orb", "pos": f.global_position + Vector3(0, 0.5, 0), "value": 1})
