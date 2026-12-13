@@ -30,6 +30,8 @@ const SYNC_INTERVAL := 0.05  ## 20 Hz movement sync
 @export var is_boss_form := false
 ## Pattern / eyes / hat (Cosmetics), set at spawn
 var cosmetics: Dictionary = {}
+## A display model only (the menu's dressing room): no physics, groups or network sync.
+var preview := false
 
 var stats: FuzzyStats
 var input := FuzzyInput.new()
@@ -127,6 +129,11 @@ func _ready() -> void:
 	hearts = stats.hearts
 	stamina = stats.stamina_max
 	floor_snap_length = 0.3
+	if preview:
+		set_physics_process(false)
+		_build_body()
+		(get_node("Collision") as CollisionShape3D).disabled = true
+		return
 	add_to_group(GROUP)
 	net_pos = position
 	net_rot_y = rotation.y

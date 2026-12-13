@@ -18,39 +18,35 @@ var _volunteer: CheckBox
 var _voice_reveals: CheckBox
 var _steam_host: Button
 var _steam_invite: Button
+var stage: MenuStage
 
 
 func _ready() -> void:
 	UiTheme.fill(self)
-	var bg := TextureRect.new()
-	bg.name = "Background"
-	var grad := Gradient.new()
-	grad.set_color(0, Color(0.2, 0.13, 0.3))
-	grad.set_color(1, Color(0.06, 0.04, 0.1))
-	var gt := GradientTexture2D.new()
-	gt.gradient = grad
-	gt.fill = GradientTexture2D.FILL_RADIAL
-	gt.fill_from = Vector2(0.5, 0.0)
-	gt.fill_to = Vector2(1.1, 1.1)
-	bg.texture = gt
-	bg.stretch_mode = TextureRect.STRETCH_SCALE
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	UiTheme.fill(bg)
-	add_child(bg)
+	stage = MenuStage.new()
+	add_child(stage)
+	var shade := TextureRect.new()
+	shade.name = "Background"
+	shade.texture = UiTheme.icon("vignette")
+	shade.stretch_mode = TextureRect.STRETCH_SCALE
+	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UiTheme.fill(shade)
+	add_child(shade)
 	var margin := MarginContainer.new()
 	UiTheme.fill(margin)
 	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 40)
+		margin.add_theme_constant_override("margin_" + side, 20)
 	add_child(margin)
 	var page := VBoxContainer.new()
-	page.add_theme_constant_override("separation", 28)
+	page.add_theme_constant_override("separation", 14)
 	page.alignment = BoxContainer.ALIGNMENT_CENTER
 	margin.add_child(page)
 
 	var head := VBoxContainer.new()
 	head.add_theme_constant_override("separation", 2)
 	page.add_child(head)
-	var title := UiTheme.title("PARTY DUNGEON", 72)
+	var title := UiTheme.title("PARTY DUNGEON", 64)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_constant_override("outline_size", 14)
 	head.add_child(title)
@@ -62,7 +58,7 @@ func _ready() -> void:
 
 	var cards := HBoxContainer.new()
 	cards.alignment = BoxContainer.ALIGNMENT_CENTER
-	cards.add_theme_constant_override("separation", 24)
+	cards.add_theme_constant_override("separation", 0)
 	page.add_child(cards)
 
 	# --- Your Fuzzy ---------------------------------------------------------------
@@ -84,10 +80,10 @@ func _ready() -> void:
 	_field(you, "Name", _name_edit)
 
 	_swatches = HBoxContainer.new()
-	_swatches.add_theme_constant_override("separation", 8)
+	_swatches.add_theme_constant_override("separation", 6)
 	for c in Net.FUR_COLORS:
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(36, 36)
+		b.custom_minimum_size = Vector2(32, 32)
 		b.tooltip_text = "Fur color"
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(func(): Net.set_local_color(c); _save_profile(); _refresh())
@@ -107,7 +103,7 @@ func _ready() -> void:
 		var pick := OptionButton.new()
 		pick.name = "Pick_" + k[0]
 		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pick.custom_minimum_size.x = 130
+		pick.custom_minimum_size.x = 96
 		for item in k[1]:
 			pick.add_item(item)
 		pick.selected = int(Net.local_info.get(k[0], 0))
@@ -122,6 +118,12 @@ func _ready() -> void:
 	mic.selected = Voice.mic_mode
 	mic.item_selected.connect(func(i): Voice.set_mic_mode(i))
 	_field(you, "Microphone", mic)
+
+	# the gap in the middle is where your Fuzzy stands, on the stage behind the menu
+	var gap := Control.new()
+	gap.custom_minimum_size.x = 300
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cards.add_child(gap)
 
 	# --- Play ---------------------------------------------------------------------
 	var play := _card(cards, "Play")
@@ -169,7 +171,7 @@ func _ready() -> void:
 	bottom.add_child(quit)
 
 	_lobby = VBoxContainer.new()
-	_lobby.add_theme_constant_override("separation", 10)
+	_lobby.add_theme_constant_override("separation", 7)
 	_lobby.visible = false
 	play.add_child(_lobby)
 	var players_cap := Label.new()
@@ -177,8 +179,8 @@ func _ready() -> void:
 	players_cap.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
 	_lobby.add_child(players_cap)
 	var list_panel := PanelContainer.new()
-	list_panel.add_theme_stylebox_override("panel", UiTheme.box(Color(0, 0, 0, 0.25), 12, Color.TRANSPARENT, 10))
-	list_panel.custom_minimum_size.y = 96
+	list_panel.add_theme_stylebox_override("panel", UiTheme.skin("panel_inset", 12, 10))
+	list_panel.custom_minimum_size.y = 72
 	_lobby.add_child(list_panel)
 	_list = VBoxContainer.new()
 	list_panel.add_child(_list)
@@ -193,7 +195,7 @@ func _ready() -> void:
 	_level_pick.add_item("Dungeon sandbox")
 	_level_pick.add_item("Playground")
 	_level_pick.selected = 0
-	var picks := HBoxContainer.new()
+	var picks := VBoxContainer.new()
 	picks.add_theme_constant_override("separation", 8)
 	_lobby.add_child(picks)
 	picks.add_child(_level_pick)
@@ -227,7 +229,7 @@ func _ready() -> void:
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD
-	_status.custom_minimum_size.x = 360
+	_status.custom_minimum_size.x = 300
 	_status.add_theme_color_override("font_color", UiTheme.ACCENT_2)
 	play.add_child(_status)
 
@@ -250,8 +252,8 @@ func _ready() -> void:
 ## A titled panel in the menu's row of cards. Returns the column to fill.
 func _card(parent: Control, heading: String) -> VBoxContainer:
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(420, 0)
-	panel.add_theme_stylebox_override("panel", UiTheme.shadowed(UiTheme.box(UiTheme.PANEL, 20, Color(1, 1, 1, 0.08), 22), 16))
+	panel.custom_minimum_size = Vector2(390, 0)
+	panel.add_theme_stylebox_override("panel", UiTheme.frame(26))
 	parent.add_child(panel)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 14)
@@ -281,11 +283,7 @@ func _big_button(parent: Control, label: String, fn: Callable, primary: bool = f
 	b.custom_minimum_size.y = 52
 	b.pressed.connect(fn)
 	if primary:
-		b.add_theme_stylebox_override("normal", UiTheme.box(UiTheme.ACCENT.darkened(0.1), 12, Color(1, 1, 1, 0.2), 9))
-		b.add_theme_stylebox_override("hover", UiTheme.box(UiTheme.ACCENT.lightened(0.15), 12, Color.WHITE, 9))
-		b.add_theme_color_override("font_color", UiTheme.INK)
-		b.add_theme_color_override("font_hover_color", UiTheme.INK)
-		b.add_theme_color_override("font_focus_color", UiTheme.INK)
+		UiTheme.emphasize(b)
 	parent.add_child(b)
 	return b
 
@@ -299,8 +297,8 @@ func _paint_swatches() -> void:
 		var b := _swatches.get_child(i) as Button
 		var c: Color = Net.FUR_COLORS[i]
 		var picked := c.is_equal_approx(mine)
-		var sb := UiTheme.box(c, 18, Color.WHITE if picked else Color(0, 0, 0, 0.3), 0, 3 if picked else 2)
-		var hover := UiTheme.box(c.lightened(0.15), 18, UiTheme.ACCENT, 0, 3)
+		var sb := UiTheme.box(c, 16, Color.WHITE if picked else Color(0, 0, 0, 0.3), 0, 3 if picked else 2)
+		var hover := UiTheme.box(c.lightened(0.15), 16, UiTheme.ACCENT, 0, 3)
 		b.add_theme_stylebox_override("normal", sb)
 		b.add_theme_stylebox_override("hover", hover)
 		b.add_theme_stylebox_override("pressed", sb)
@@ -309,6 +307,8 @@ func _paint_swatches() -> void:
 
 func _save_profile() -> void:
 	Cosmetics.save_profile(Net.local_info)
+	if stage:
+		stage.refresh()
 
 
 func _on_start() -> void:

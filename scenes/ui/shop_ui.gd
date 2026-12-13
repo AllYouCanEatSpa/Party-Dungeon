@@ -6,21 +6,43 @@ var shop: ShopBeast
 var _list: VBoxContainer
 var _title: Label
 var _status: Label
+var _keeper: Label
+var _purse: Label
 
 
 func _ready() -> void:
 	visible = false
 	set_anchors_preset(Control.PRESET_CENTER)
-	custom_minimum_size = Vector2(380, 0)
+	custom_minimum_size = Vector2(460, 0)
+	add_theme_stylebox_override("panel", UiTheme.frame(26))
 	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
 	add_child(v)
-	_title = Label.new()
-	_title.add_theme_font_size_override("font_size", 24)
+	_title = UiTheme.title("", 32)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(_title)
+	_keeper = Label.new()
+	_keeper.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_keeper.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
+	v.add_child(_keeper)
+	var purse := HBoxContainer.new()
+	purse.alignment = BoxContainer.ALIGNMENT_CENTER
+	purse.add_theme_constant_override("separation", 6)
+	v.add_child(purse)
+	purse.add_child(UiTheme.icon_rect("coin", 26))
+	_purse = Label.new()
+	_purse.add_theme_font_override("font", UiTheme.heading_font())
+	_purse.add_theme_font_size_override("font_size", 24)
+	_purse.add_theme_color_override("font_color", UiTheme.ACCENT)
+	purse.add_child(_purse)
+	v.add_child(HSeparator.new())
 	_list = VBoxContainer.new()
+	_list.add_theme_constant_override("separation", 8)
 	v.add_child(_list)
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.add_theme_color_override("font_color", UiTheme.ACCENT_2)
 	v.add_child(_status)
 	var close := Button.new()
 	close.text = "Leave"
@@ -49,13 +71,47 @@ func _refresh() -> void:
 	for c in _list.get_children():
 		c.queue_free()
 	var mine := Game.coins_of(Net.my_id())
-	_title.text = "%s · %s  —  you have %d coins" % [shop.def.display_name, shop.def.keeper_name, mine]
+	_title.text = shop.def.display_name
+	_keeper.text = "%s, shopkeeper" % shop.def.keeper_name
+	_purse.text = "%d coins" % mine
 	for w in shop.stock():
 		var b := Button.new()
-		b.text = "Tier %d  %s  ·  dmg %d  ·  %d coins" % [w.tier, w.display_name, w.damage, w.price]
+		b.custom_minimum_size.y = 50
 		b.disabled = mine < w.price
 		b.pressed.connect(func(): shop.buy(w.id))
 		_list.add_child(b)
+		var row := HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 10)
+		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE)
+		row.offset_left = 16
+		row.offset_right = -16
+		row.offset_bottom = -6
+		b.add_child(row)
+		var tier := Label.new()
+		tier.text = "T%d" % w.tier
+		tier.add_theme_font_override("font", UiTheme.heading_font())
+		tier.add_theme_color_override("font_color", UiTheme.ACCENT_2 if w.tier == 1 else UiTheme.ACCENT)
+		row.add_child(tier)
+		var item := Label.new()
+		item.text = w.display_name
+		item.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		item.clip_text = true
+		row.add_child(item)
+		var dmg := Label.new()
+		dmg.text = "dmg %d" % w.damage
+		dmg.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
+		dmg.add_theme_font_size_override("font_size", 16)
+		row.add_child(dmg)
+		row.add_child(UiTheme.icon_rect("coin", 22))
+		var price := Label.new()
+		price.text = str(w.price)
+		price.custom_minimum_size.x = 30
+		price.add_theme_font_override("font", UiTheme.heading_font())
+		price.add_theme_color_override("font_color", UiTheme.ACCENT if mine >= w.price else UiTheme.DANGER)
+		row.add_child(price)
+		if b.disabled:
+			row.modulate.a = 0.6
 
 
 func _on_result(weapon_id: String, result: String) -> void:
