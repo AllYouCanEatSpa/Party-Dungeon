@@ -45,6 +45,7 @@ var hearts: int = 3:
 	set(v):
 		if v < hearts:
 			_flash = 1.0
+			_on_hurt_fx()
 		hearts = v
 		hearts_changed.emit(v)
 ## Synced movement (written by the owner, read by everyone else)
@@ -319,6 +320,7 @@ func _locomotion(delta: float, speed: float, can_jump: bool = true) -> void:
 		_jump_buffer = 0.0
 		_coyote = 0.0
 		_squash = -0.6
+		Sfx.play("jump", global_position)
 		make_noise(0.4)
 
 
@@ -365,6 +367,7 @@ func bonk() -> Array:
 	var w := weapon()
 	_bonk_cd = w.cooldown if w else stats.bonk_cooldown
 	_squash = 0.8
+	Sfx.play("bonk", global_position)
 	make_noise(0.7)
 	if _weapon_mesh:
 		var tw := create_tween()
@@ -938,6 +941,8 @@ func _apply_ghost_look(on: bool) -> void:
 		return
 	_body_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if on else BaseMaterial3D.TRANSPARENCY_DISABLED
 	_body_mat.albedo_color = Color(fur_color, 0.35) if on else fur_color
+	for s in fur_shells:
+		s.visible = not on
 	# ghosts drift through teammates and monsters but still walk on floors
 	collision_layer = 0 if on else 1
 	if _weapon_mesh:
@@ -1102,6 +1107,7 @@ func _build_body() -> void:
 	_body_mat.emission = Color.BLACK
 	body_mesh.material_override = _body_mat
 	visual.add_child(body_mesh)
+	_add_fur(mesh)
 
 	var look := Cosmetics.sanitize(cosmetics)
 	Cosmetics.add_pattern(visual, look.pattern, stats.radius, stats.height, fur_color)
@@ -1140,6 +1146,48 @@ func set_fur_color(c: Color) -> void:
 	fur_color = c
 	if _body_mat:
 		_body_mat.albedo_color = c
+	for s in fur_shells:
+		s.set_instance_shader_parameter(&"fur_color", c)
+
+
+# --- Fur and juice (Phase 10 placeholders) --------------------------------------------
+
+const FUR_SHELLS := 6
+static var _fur_material: ShaderMaterial
+## Off = flat bodies (cheaper). Phase 11 settings flip this.
+static var fur_enabled := true
+var fur_shells: Array[MeshInstance3D] = []
+var _hitstop := 0.0
+var _anim_t := 0.0
+
+
+func _add_fur(mesh: Mesh) -> void:
+	if not fur_enabled:
+		return
+	if _fur_material == null:
+		_fur_material = ShaderMaterial.new()
+		_fur_material.shader = load("res://shaders/fur_shell.gdshader")
+	for i in FUR_SHELLS:
+		var s := MeshInstance3D.new()
+		s.name = "Fur%d" % i
+		s.mesh = mesh
+		s.material_override = _fur_material
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		s.set_instance_shader_parameter(&"fur_color", fur_color)
+		s.set_instance_shader_parameter(&"shell_h", float(i + 1) / FUR_SHELLS)
+		body_mesh.add_child(s)
+		fur_shells.append(s)
+
+
+## Everyone: a hit lands on this Fuzzy (hearts went down).
+func _on_hurt_fx() -> void:
+	if not is_inside_tree():
+		return
+	_hitstop = 0.08
+	Sfx.play("hurt", global_position)
+	Fx.stars_local(self, global_position + Vector3.UP * stats.height, Color(1, 0.9, 0.3), 5)
+	if is_local():
+		Events.camera_shake.emit(0.25)
 
 
 func _add_googly_eye(pos: Vector3) -> MeshInstance3D:
@@ -1197,6 +1245,11 @@ func fly_off(duration: float = 1.4) -> void:
 func _animate_body(delta: float) -> void:
 	if visual == null or _flying_off:
 		return
+	# hit-stop: hold the pose for a beat so hits read
+	if _hitstop > 0.0:
+		_hitstop -= delta
+		return
+	_anim_t += delta
 	match state:
 		State.TUMBLE:
 			visual.rotate(_spin_axis, stats.tumble_spin_speed * delta)
@@ -1204,19 +1257,49 @@ func _animate_body(delta: float) -> void:
 			visual.rotation = visual.rotation.lerp(Vector3(-1.25, 0, 0), 1.0 - exp(-10 * delta))
 			visual.position.y = lerpf(visual.position.y, stats.radius, 1.0 - exp(-10 * delta))
 		_:
-			visual.quaternion = visual.quaternion.slerp(Quaternion.IDENTITY, 1.0 - exp(-12 * delta))
-			visual.position.y = lerpf(visual.position.y, stats.height * 0.5, 1.0 - exp(-12 * delta))
+			visual.quaternion = visual.quaternion.slerp(_pose_rotation(), 1.0 - exp(-12 * delta))
+			visual.position.y = lerpf(visual.position.y, stats.height * 0.5 + _pose_lift(), 1.0 - exp(-12 * delta))
 	# squash & stretch, get-up shake
 	_squash = lerpf(_squash, 0.0, 1.0 - exp(-10 * delta))
 	_shake = maxf(_shake - delta * 2.5, 0.0)
 	var wob := sin(Time.get_ticks_msec() * 0.06) * 0.12 * _shake
-	visual.scale = Vector3(1.0 + _squash * 0.2 + wob, 1.0 - _squash * 0.2 - wob, 1.0 + _squash * 0.2 + wob)
+	# stretch in the air, breathe when idle
+	var vy := velocity.y if is_multiplayer_authority() else net_vel.y
+	var air := clampf(absf(vy) * 0.015, 0.0, 0.1) if state == State.NORMAL and absf(vy) > 1.0 else 0.0
+	var breathe := sin(_anim_t * 2.2) * 0.015
+	visual.scale = Vector3(1.0 + _squash * 0.2 + wob - air, 1.0 - _squash * 0.2 - wob + air + breathe, 1.0 + _squash * 0.2 + wob - air)
 	# hurt flash, plus blink while invulnerable
 	_flash = maxf(_flash - delta * 4.0, 0.0)
 	if _body_mat:
 		_body_mat.emission = Color(1, 0.2, 0.2) * _flash
 	if body_mesh:
 		body_mesh.visible = state == State.GHOST or _invuln <= 0.0 or int(Time.get_ticks_msec() / 80) % 2 == 0
+
+
+## Procedural pose: lean into running, waddle side to side, wiggle while dancing.
+func _pose_rotation() -> Quaternion:
+	var v := velocity if is_multiplayer_authority() else net_vel
+	var local := global_transform.basis.inverse() * Vector3(v.x, 0, v.z)
+	var speed := local.length()
+	var run := clampf(speed / maxf(stats.sprint_speed, 0.1), 0.0, 1.0)
+	var lean := clampf(local.z * 0.05, -0.3, 0.3)
+	var waddle := sin(_anim_t * (6.0 + speed * 1.5)) * 0.18 * run
+	if _emote_t > 0.0:
+		waddle += sin(_anim_t * 14.0) * 0.25
+	if state == State.GHOST:
+		waddle = sin(_anim_t * 1.6) * 0.12
+	return Quaternion.from_euler(Vector3(lean, 0, waddle))
+
+
+## Idle breathing, run hop, ghost float.
+func _pose_lift() -> float:
+	if state == State.GHOST:
+		return 0.25 + sin(_anim_t * 2.0) * 0.12
+	var v := velocity if is_multiplayer_authority() else net_vel
+	var speed := Vector2(v.x, v.z).length()
+	if speed > 0.5 and is_on_floor():
+		return absf(sin(_anim_t * (6.0 + speed * 1.5))) * 0.06
+	return sin(_anim_t * 2.2) * 0.012
 
 
 ## Googly pupils lag behind body motion and swing back, like a spring.

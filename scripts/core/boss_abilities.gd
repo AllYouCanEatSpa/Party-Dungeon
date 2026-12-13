@@ -275,6 +275,7 @@ func _cl_stomp_warn(pos: Vector3, radius: float, windup: float) -> void:
 
 @rpc("authority", "call_local", "reliable")
 func _cl_stomp_boom(pos: Vector3, radius: float) -> void:
+	Sfx.play("stomp", pos)
 	var ring := _ring(pos, radius, Color(1, 0.8, 0.4, 0.8))
 	var tw := ring.create_tween()
 	tw.tween_property(ring, "scale", Vector3(1.3, 1, 1.3), 0.25)

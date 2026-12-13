@@ -346,6 +346,8 @@ Built between Phase 6 and Phase 7.
 
 **Done when:** any 30 seconds of gameplay could be a trailer clip.
 
+**Built (PR 12), as code-generated placeholders:** shell fur shader, procedural animation (lean, waddle, hop, breathe, ghost float, emote wiggle on top of the existing squash, tumble and downed poses), hit-stop and star bursts, fluff puffs, crowning confetti and sting, theme wall dressing, UI theme, synthesized SFX with a unique telegraph per trap, layered Doom Clock music and per-Boss anthems. Still needs real artists and a composer for the "final" versions.
+
 ### Phase 11 — Release · M
 
 **Goal:** ship it.

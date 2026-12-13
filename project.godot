@@ -26,6 +26,7 @@ Tuning="*res://scripts/autoload/tuning.gd"
 Net="*res://scripts/autoload/net.gd"
 Game="*res://scripts/autoload/game.gd"
 Voice="*res://scripts/autoload/voice.gd"
+Sfx="*res://scripts/autoload/sfx.gd"
 
 [input]
 

@@ -85,6 +85,10 @@ Heroes are only visible to the Boss near ready traps or while making noise (spri
 - **The Boss in person** (Throne Room): right mouse or E = **Crown Toss** (a boomerang crown), F = **Royal Stomp** (a telegraphed shockwave), Q = **Decree** (No Jumping, No Running, or Keep Moving; Heroes who break it get zapped), 1–6 = throw a saved egg into the arena, hold Tab and flick the mouse = spring an arena trap. At half health the Boss throws a **Tantrum**: faster, abilities recharge quicker, and arena traps go off on their own.
 - **Results** shows the winner, awards (Egg Smasher, Field Medic, Royal Pain and others) and Party Points. The host picks Rematch or Lobby. Each match writes a JSON log to `user://match_logs/`.
 
+### Look and sound (placeholders)
+
+Everything is generated in code, so there are no art or audio files yet: shell-texture fur on every Fuzzy, procedural waddle, lean, hop, breathing and ghost float, hit-stop and cartoon stars on hits, fluffier puffs, crowning confetti, a rounded UI theme, and wall dressing per dungeon theme (torches, icicles, glowing mushrooms). Sounds come from a tiny synthesizer (`Synth`, `Sfx`): every trap has its own telegraph warble so you learn traps by ear. Music has four layers that come in as the Doom Clock runs down, and in the Throne Room each Boss gets their own **Boss Anthem**. Real art and audio can replace these one piece at a time.
+
 ## Checks
 
 Everything runs locally. There are deliberately **no GitHub Actions workflows** in this repo.
