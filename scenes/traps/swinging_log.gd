@@ -17,6 +17,8 @@ signal hit_fuzzy(fuzzy: Fuzzy, impulse: Vector3)
 @export var hit_cooldown := 0.8
 ## When false the log hangs still (used by the trap version until it fires).
 @export var swinging := true
+## When false the log can't hurt anyone (trap version between swings).
+@export var armed := true
 
 var angle := 0.0
 var angular_velocity := 0.0
@@ -80,7 +82,7 @@ func _physics_process(delta: float) -> void:
 		_recent[f] -= delta
 		if _recent[f] <= 0.0 or not is_instance_valid(f):
 			_recent.erase(f)
-	var prev := angle
+	var prev := _arm.rotation.x
 	if swinging:
 		_t += delta
 		angle = deg_to_rad(amplitude_deg) * sin(TAU * _t / period)
@@ -97,14 +99,19 @@ func _physics_process(delta: float) -> void:
 			var impulse := dir.normalized() * knockback + Vector3.UP * lift
 			hit_fuzzy.emit(f, impulse)
 			_apply_hit(f, impulse)
-		elif body is RigidBody3D and multiplayer.is_server():
+		elif body is RigidBody3D and multiplayer.is_server() and armed:
 			var dir2 := global_transform.basis * (Vector3(0, 0, -1) * signf(angular_velocity))
 			(body as RigidBody3D).apply_central_impulse(dir2 * knockback * 0.2 * (body as RigidBody3D).mass)
 
 
 ## Overridable hooks so the networked trap can route hits through the host.
 func _should_hit(_f: Fuzzy) -> bool:
-	return multiplayer.is_server()  # the host decides every hit (plan §2.2)
+	return armed and multiplayer.is_server()  # the host decides every hit (plan §2.2)
+
+
+func set_phase_time(t: float) -> void:
+	_t = t
+	angle = deg_to_rad(amplitude_deg) * sin(TAU * _t / period)
 
 
 func _apply_hit(f: Fuzzy, impulse: Vector3) -> void:

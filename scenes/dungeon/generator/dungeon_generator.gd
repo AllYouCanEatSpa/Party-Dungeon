@@ -8,16 +8,17 @@ extends RefCounted
 ##  - overlap tests are bounding-box math only
 ##  - bump VERSION whenever output for a given seed changes
 
-const VERSION := 2
+const VERSION := 3
 const MAX_ROOM_TRIES := 40
 const MAX_LAYOUT_TRIES := 30
 const OVERLAP_EPS := 0.05
 
-## Default trap pool until Phase 4 TrapDefs exist: id, socket kinds, weight
+## Fallback trap pool for tests without data; the game passes Tuning.trap_pool()
+## (built from data/traps/*.tres, sorted by path).
 const DEFAULT_TRAPS := [
 	{"id": "spike_floor", "kinds": ["floor"], "weight": 3.0},
-	{"id": "trapdoor", "kinds": ["floor"], "weight": 1.5},
 	{"id": "swinging_log", "kinds": ["swing"], "weight": 3.0},
+	{"id": "trapdoor", "kinds": ["floor"], "weight": 1.5},
 ]
 
 var defs: Array[RoomDef] = []
@@ -26,7 +27,9 @@ var trap_pool: Array = DEFAULT_TRAPS
 var rng := RandomNumberGenerator.new()
 
 
-func _init(room_defs: Array = [], scaling_table: ScalingTable = null) -> void:
+func _init(room_defs: Array = [], scaling_table: ScalingTable = null, traps: Array = []) -> void:
+	if not traps.is_empty():
+		trap_pool = traps
 	for d in room_defs:
 		defs.append(d)
 	defs.sort_custom(func(a: RoomDef, b: RoomDef): return a.resource_path < b.resource_path)

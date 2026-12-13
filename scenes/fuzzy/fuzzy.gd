@@ -16,6 +16,7 @@ signal hurt(amount: int)
 
 enum State { NORMAL, TUMBLE, GETUP, DOWNED, CARRIED, GHOST }
 
+const GROUP := &"fuzzies"
 const BONK_GROUP := &"bonkable"   ## nodes with on_bonked(by: Fuzzy, impulse: Vector3)
 const GRAB_GROUP := &"grabbable"  ## RigidBody3D props that can be picked up
 
@@ -68,6 +69,7 @@ var _flash := 0.0
 var _squash := 0.0
 var _shake := 0.0
 var _released_exceptions: Array = []  # [[body, time_left]]
+var _flying_off := false
 var _pupils: Array[MeshInstance3D] = []
 var _pupil_velocity: Array[Vector3] = []
 
@@ -78,6 +80,7 @@ func _ready() -> void:
 	hearts = stats.hearts
 	stamina = stats.stamina_max
 	floor_snap_length = 0.3
+	add_to_group(GROUP)
 	net_pos = position
 	net_rot_y = rotation.y
 	set_multiplayer_authority(owner_peer, false)
@@ -254,6 +257,7 @@ func _locomotion(delta: float, speed: float, can_jump: bool = true) -> void:
 		_jump_buffer = 0.0
 		_coyote = 0.0
 		_squash = -0.6
+		make_noise(0.4)
 
 
 func _apply_gravity(delta: float) -> void:
@@ -280,6 +284,7 @@ func _handle_actions() -> void:
 func bonk() -> Array:
 	_bonk_cd = stats.bonk_cooldown
 	_squash = 0.8
+	make_noise(0.7)
 	var hits: Array = []
 	var center := global_position + Vector3.UP * stats.height * 0.5 + forward() * stats.bonk_reach
 	for collider in _overlap_sphere(center, stats.bonk_radius):
@@ -417,6 +422,7 @@ func _update_held() -> void:
 
 
 func throw_held() -> void:
+	make_noise(0.6)
 	_release(forward() * stats.throw_speed + Vector3.UP * stats.throw_lift)
 
 
@@ -500,6 +506,26 @@ func _own_release_held() -> void:
 	if multiplayer.get_remote_sender_id() not in [0, 1]:
 		return
 	held = null
+
+
+# --- Noise (feeds Boss Sight) -------------------------------------------------------
+
+## Owner side: tell the host this Fuzzy just did something loud (0..1).
+func make_noise(loudness: float) -> void:
+	if is_multiplayer_authority():
+		Net.send(1, self, &"_srv_noise", [loudness])
+
+
+@rpc("any_peer", "unreliable")
+func _srv_noise(loudness: float) -> void:
+	if multiplayer.is_server() and _sender_owns_me():
+		Events.fuzzy_noise.emit(self, clampf(loudness, 0.0, 1.0))
+
+
+## Host only: move this Fuzzy (respawns, trapdoors, campfire...).
+func teleport_to(pos: Vector3, yaw: float) -> void:
+	if multiplayer.is_server():
+		Net.send(owner_peer, self, &"_own_debug", ["teleport", [pos, yaw]])
 
 
 # --- Health & knockback -----------------------------------------------------------
@@ -675,8 +701,19 @@ func _process(delta: float) -> void:
 	_animate_body(delta)
 
 
+## The new Boss leaves the Crowning: up, up and away (visual only).
+func fly_off(duration: float = 1.4) -> void:
+	_flying_off = true
+	if name_tag:
+		name_tag.visible = false
+	var tw := create_tween()
+	tw.tween_property(visual, "position:y", visual.position.y - 0.25, 0.25)
+	tw.tween_property(visual, "position:y", visual.position.y + 16.0, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(visual, "rotation:y", TAU * 3, duration)
+
+
 func _animate_body(delta: float) -> void:
-	if visual == null:
+	if visual == null or _flying_off:
 		return
 	match state:
 		State.TUMBLE:

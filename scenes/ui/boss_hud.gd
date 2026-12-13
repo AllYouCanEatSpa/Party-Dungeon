@@ -1,0 +1,72 @@
+class_name BossHUD
+extends Control
+## The Overseer's HUD: trap overlay with cooldown rings, prep timer, controls, emotes.
+## Egg hotbar and perks arrive in later phases.
+
+var camera: OverseerCamera
+var _info: Label
+var _hint: Label
+
+
+func _ready() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_info = Label.new()
+	_info.position = Vector2(24, 16)
+	_info.add_theme_font_size_override("font_size", 26)
+	add_child(_info)
+	_hint = Label.new()
+	_hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_hint.position = Vector2(24, -60)
+	_hint.text = "WASD pan · wheel zoom · Tab overview · click a trap to spring it · Z X C R G H react"
+	_hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.7))
+	add_child(_hint)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	for i in Game.BOSS_EMOTES.size():
+		if event.is_action_pressed("boss_emote_%d" % (i + 1)):
+			Game.send_boss_emote(i)
+
+
+func _process(_delta: float) -> void:
+	if not visible:
+		return
+	_hint.position.y = size.y - 40
+	var t := Game.time_left()
+	match Game.state:
+		&"BOSS_PREP":
+			_info.text = "YOU ARE THE BOSS  ·  Heroes released in %d" % ceili(t)
+		&"RUN":
+			_info.text = "RUIN THEIR DAY"
+		_:
+			_info.text = String(Game.state)
+	queue_redraw()
+
+
+func _draw() -> void:
+	if camera == null or not camera.current:
+		return
+	var font := get_theme_default_font()
+	for n in get_tree().get_nodes_in_group(Trap.GROUP):
+		var trap := n as Trap
+		if camera.is_position_behind(trap.global_position):
+			continue
+		var p := camera.unproject_position(trap.global_position + Vector3.UP * 0.5)
+		if not get_viewport_rect().has_point(p):
+			continue
+		var r := clampf(260.0 / camera.height, 6.0, 22.0)
+		var c := trap.def.icon_color
+		match trap.phase:
+			Trap.Phase.READY:
+				draw_circle(p, r, Color(c, 0.85))
+				draw_arc(p, r + 3, 0, TAU, 32, Color.WHITE, 2.0)
+			Trap.Phase.TELEGRAPH, Trap.Phase.ACTIVE:
+				draw_circle(p, r * 1.3, Color(1, 1, 1, 0.9))
+			Trap.Phase.COOLDOWN:
+				draw_circle(p, r, Color(c, 0.25))
+				draw_arc(p, r + 3, -PI / 2, -PI / 2 + TAU * trap.readiness(), 32, Color(c, 0.9), 3.0)
+		if camera.height < 30.0:
+			draw_string(font, p + Vector2(-40, r + 16), trap.def.display_name, HORIZONTAL_ALIGNMENT_CENTER, 80, 12)

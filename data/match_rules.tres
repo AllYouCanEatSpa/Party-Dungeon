@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="MatchRules" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/match_rules.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+crown_mode = 0
+crowning_time = 6.5
+roulette_spins = 14
+boss_prep_time = 30.0
+sight_update_interval = 0.2
+last_known_fade_time = 6.0
+noise_reveal_time = 0.8
+gaze_sync_interval = 0.2
+boss_emote_time = 2.0
+overseer_pan_speed = 22.0
+overseer_min_height = 10.0
+overseer_max_height = 70.0

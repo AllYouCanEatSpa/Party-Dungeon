@@ -6,6 +6,11 @@ var fuzzy: Fuzzy
 var _hearts: Label
 var _stamina: ProgressBar
 var _state: Label
+var _portrait: PanelContainer
+var _portrait_face: Label
+var _portrait_name: Label
+var _clock: Label
+var _emote_t := 0.0
 
 
 func _ready() -> void:
@@ -25,8 +30,54 @@ func _ready() -> void:
 	_state = Label.new()
 	box.add_child(_state)
 
+	# Boss Portrait (top right)
+	_portrait = PanelContainer.new()
+	_portrait.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_portrait.position = Vector2(-200, 20)
+	_portrait.custom_minimum_size = Vector2(170, 120)
+	add_child(_portrait)
+	var pv := VBoxContainer.new()
+	pv.alignment = BoxContainer.ALIGNMENT_CENTER
+	_portrait.add_child(pv)
+	_portrait_face = Label.new()
+	_portrait_face.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_portrait_face.add_theme_font_size_override("font_size", 40)
+	_portrait_face.text = ":)"
+	pv.add_child(_portrait_face)
+	_portrait_name = Label.new()
+	_portrait_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pv.add_child(_portrait_name)
+	_clock = Label.new()
+	_clock.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_clock.position = Vector2(-60, 16)
+	_clock.add_theme_font_size_override("font_size", 28)
+	add_child(_clock)
+	Events.boss_emote.connect(_on_boss_emote)
 
-func _process(_delta: float) -> void:
+
+func _on_boss_emote(i: int) -> void:
+	_portrait_face.text = Game.BOSS_EMOTES[i]
+	_emote_t = Game.rules.boss_emote_time
+	_portrait.pivot_offset = _portrait.size / 2
+	var tw := create_tween()
+	tw.tween_property(_portrait, "scale", Vector2(1.25, 1.25), 0.08)
+	tw.tween_property(_portrait, "scale", Vector2.ONE, 0.15)
+
+
+func _process(delta: float) -> void:
+	_portrait.visible = Game.boss_id != 0 and not Game.local_is_boss()
+	_portrait.position.x = size.x - 200
+	if _portrait.visible:
+		_portrait_name.text = "BOSS: " + Net.player_name(Game.boss_id)
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Net.player_color(Game.boss_id).darkened(0.3)
+		sb.set_corner_radius_all(16)
+		_portrait.add_theme_stylebox_override("panel", sb)
+		_emote_t -= delta
+		if _emote_t <= 0.0:
+			_portrait_face.text = ":)"
+	_clock.position.x = size.x / 2 - 60
+	_clock.text = "Released in %d" % ceili(Game.time_left()) if Game.state == &"BOSS_PREP" else ""
 	if fuzzy == null or not is_instance_valid(fuzzy):
 		return
 	_hearts.text = "♥".repeat(fuzzy.hearts) + "♡".repeat(fuzzy.stats.hearts - fuzzy.hearts)

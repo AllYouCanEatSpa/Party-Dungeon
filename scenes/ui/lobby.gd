@@ -12,6 +12,8 @@ var _ready_btn: Button
 var _start_btn: Button
 var _swatches: HBoxContainer
 var _level_pick: OptionButton
+var _crown_pick: OptionButton
+var _volunteer: CheckBox
 
 
 func _ready() -> void:
@@ -94,13 +96,24 @@ func _ready() -> void:
 	_ready_btn.toggled.connect(func(on): Net.set_ready(on))
 	_lobby.add_child(_ready_btn)
 	_level_pick = OptionButton.new()
-	_level_pick.add_item("Playground")
+	_level_pick.add_item("Match")
 	_level_pick.add_item("Dungeon sandbox")
-	_level_pick.selected = 1
+	_level_pick.add_item("Playground")
+	_level_pick.selected = 0
 	_lobby.add_child(_level_pick)
+	_crown_pick = OptionButton.new()
+	for m in ["Crown: rotate", "Crown: random", "Crown: volunteers", "Crown: underdog"]:
+		_crown_pick.add_item(m)
+	_crown_pick.selected = Game.rules.crown_mode
+	_crown_pick.item_selected.connect(func(i): Game.rules.crown_mode = i)
+	_lobby.add_child(_crown_pick)
+	_volunteer = CheckBox.new()
+	_volunteer.text = "I want to be Boss"
+	_volunteer.toggled.connect(Game.set_volunteer)
+	_lobby.add_child(_volunteer)
 	_start_btn = Button.new()
 	_start_btn.text = "Start"
-	_start_btn.pressed.connect(func(): Game.start_session("dungeon" if _level_pick.selected == 1 else "playground"))
+	_start_btn.pressed.connect(_on_start)
 	_lobby.add_child(_start_btn)
 	var leave := Button.new()
 	leave.text = "Leave"
@@ -116,6 +129,13 @@ func _ready() -> void:
 	Net.connection_succeeded.connect(func(): _show_lobby())
 	Net.connection_failed.connect(_show_menu)
 	Net.server_closed.connect(_show_menu)
+
+
+func _on_start() -> void:
+	match _level_pick.selected:
+		0: Game.start_match()
+		1: Game.start_session("dungeon")
+		_: Game.start_session("playground")
 
 
 func _on_host() -> void:
@@ -163,6 +183,7 @@ func _refresh() -> void:
 	_ready_btn.visible = not Net.is_host()
 	_start_btn.visible = Net.is_host()
 	_level_pick.visible = Net.is_host()
+	_crown_pick.visible = Net.is_host()
 	_start_btn.disabled = not Net.all_ready()
 	var n := Net.players.size()
 	_start_btn.text = "Start (%d players)" % n
