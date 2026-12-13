@@ -9,8 +9,12 @@ var _t := 0.0
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_CENTER_TOP)
 	horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_theme_font_size_override("font_size", 48)
-	add_theme_constant_override("outline_size", 12)
+	add_theme_font_override("font", UiTheme.heading_font())
+	add_theme_font_size_override("font_size", 56)
+	add_theme_constant_override("outline_size", 14)
+	add_theme_color_override("font_shadow_color", Color(0.03, 0.01, 0.06, 0.6))
+	add_theme_constant_override("shadow_offset_y", 5)
+	add_theme_constant_override("shadow_outline_size", 14)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	Events.banner.connect(show_text)

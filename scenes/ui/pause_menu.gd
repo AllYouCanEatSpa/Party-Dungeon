@@ -18,7 +18,7 @@ func _ready() -> void:
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(380, 0)
-	panel.add_theme_stylebox_override("panel", UiTheme.shadowed(UiTheme.box(UiTheme.PANEL, 22, Color(1, 1, 1, 0.1), 26), 18))
+	panel.add_theme_stylebox_override("panel", UiTheme.frame(30))
 	center.add_child(panel)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 12)
@@ -38,6 +38,10 @@ func _ready() -> void:
 		btn.text = b[0]
 		btn.custom_minimum_size.y = 52
 		btn.pressed.connect(b[1])
+		if b[0] == "Resume":
+			UiTheme.emphasize(btn)
+		elif b[0] == "Leave match":
+			UiTheme.emphasize(btn, "red")
 		col.add_child(btn)
 
 

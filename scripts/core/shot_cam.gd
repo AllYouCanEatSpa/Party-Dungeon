@@ -44,8 +44,29 @@ func _run() -> void:
 
 
 func _apply(v: String) -> bool:
-	if v == "ui":
+	if v.begins_with("ui"):
 		_cam.current = false
+		# "ui:pause", "ui:settings", "ui:shop", "ui:results" open that screen first
+		match v.trim_prefix("ui").trim_prefix(":"):
+			"pause":
+				main.pause_menu.open()
+			"settings":
+				main.pause_menu.close()
+				main.get_node("UI").add_child(SettingsMenu.new())
+			"shop":
+				for c in main.get_node("UI").get_children():
+					if c is SettingsMenu:
+						c.queue_free()
+				var beast := main.monsters.get_node_or_null("ShopBeast")
+				if beast:
+					main.shop_ui.show_shop(beast)
+			"results":
+				main.shop_ui.hide_shop()
+				main.results_ui.visible = true
+				main.results_ui._title.text = "HEROES WIN!"
+				main.results_ui._title.add_theme_color_override("font_color", Color(0.5, 1, 0.6))
+				main.results_ui._reason.text = ResultsUI.REASONS.boss_bonked
+				main.results_ui._points.text = "Party Points: Fuzzy 3, Biscuit 2, Momo 1"
 		return true
 	var base := Vector3.ZERO
 	var basis := Basis.IDENTITY

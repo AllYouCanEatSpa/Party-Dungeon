@@ -9,3 +9,17 @@ there are no third-party licences to track.
 
 If a third-party asset is ever added (CC0 or otherwise), list it here with its
 source link and licence before committing it.
+
+## UI art
+
+Everything in `assets/ui` is drawn by `tools/gen_ui.py` (original work, no third-party
+licence).
+
+## Fonts
+
+- `assets/fonts/LilitaOne-Regular.ttf`: Lilita One, Copyright (c) 2011 Juan Montoreano,
+  SIL Open Font License 1.1 (`assets/fonts/LilitaOne-OFL.txt`).
+- `assets/fonts/Fredoka.ttf`: Fredoka, Copyright 2016 The Fredoka Project Authors,
+  SIL Open Font License 1.1 (`assets/fonts/Fredoka-OFL.txt`).
+
+Both come from https://github.com/google/fonts.

@@ -23,14 +23,14 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = false
 	var bg := ColorRect.new()
-	bg.color = Color(0, 0, 0, 0.6)
+	bg.color = Color(0.03, 0.02, 0.06, 0.65)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", UiTheme.shadowed(UiTheme.box(UiTheme.PANEL, 24, Color(1, 1, 1, 0.1), 30), 20))
+	panel.add_theme_stylebox_override("panel", UiTheme.frame(34))
 	center.add_child(panel)
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(560, 0)
@@ -38,7 +38,7 @@ func _ready() -> void:
 	panel.add_child(box)
 	_title = _label(box, 54)
 	_title.add_theme_font_override("font", UiTheme.heading_font())
-	_title.add_theme_constant_override("outline_size", 10)
+	_title.add_theme_constant_override("outline_size", 12)
 	_reason = _label(box, 22)
 	_awards = VBoxContainer.new()
 	box.add_child(_awards)
@@ -53,6 +53,7 @@ func _ready() -> void:
 	_rematch.text = "Rematch"
 	_rematch.custom_minimum_size = Vector2(200, 52)
 	_rematch.pressed.connect(func(): Game.start_match())
+	UiTheme.emphasize(_rematch)
 	row.add_child(_rematch)
 	_lobby = Button.new()
 	_lobby.text = "Back to lobby"

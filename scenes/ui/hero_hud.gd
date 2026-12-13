@@ -3,7 +3,8 @@ extends Control
 ## Hearts and stamina for the local Hero. Grows in later phases (Gizmo, Boss Portrait, Doom Clock).
 
 var fuzzy: Fuzzy
-var _hearts: Label
+var _hearts: HBoxContainer
+var _hearts_shown := Vector2i(-1, -1)
 var _stamina: ProgressBar
 var _state: Label
 var _portrait: PanelContainer
@@ -21,6 +22,7 @@ var _gate_t := 0.0
 var _boss_keys: Label
 var _decree: Label
 var _gate_p := 0.0
+var _portrait_color := Color(0, 0, 0, 0)
 
 
 func _ready() -> void:
@@ -29,26 +31,32 @@ func _ready() -> void:
 	var card := PanelContainer.new()
 	card.name = "Status"
 	card.position = Vector2(20, 18)
-	card.add_theme_stylebox_override("panel", UiTheme.box(Color(0.08, 0.05, 0.12, 0.55), 14, Color(1, 1, 1, 0.08), 10))
+	card.add_theme_stylebox_override("panel", UiTheme.plate())
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(card)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	card.add_child(box)
-	_hearts = Label.new()
-	_hearts.add_theme_font_size_override("font_size", 34)
-	_hearts.add_theme_color_override("font_color", Color(1, 0.35, 0.45))
+	_hearts = HBoxContainer.new()
+	_hearts.name = "Hearts"
+	_hearts.add_theme_constant_override("separation", 2)
 	box.add_child(_hearts)
 	_stamina = ProgressBar.new()
-	_stamina.custom_minimum_size = Vector2(180, 12)
+	_stamina.custom_minimum_size = Vector2(190, 14)
+	_stamina.add_theme_stylebox_override("fill", UiTheme.skin("bar_fill").tinted(Color(0.55, 0.95, 0.6)))
 	_stamina.show_percentage = false
 	box.add_child(_stamina)
 	_state = Label.new()
 	box.add_child(_state)
+	var purse := HBoxContainer.new()
+	purse.add_theme_constant_override("separation", 6)
+	box.add_child(purse)
+	purse.add_child(UiTheme.icon_rect("coin", 26))
 	_coins = Label.new()
-	_coins.add_theme_font_size_override("font_size", 22)
-	_coins.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
-	box.add_child(_coins)
+	_coins.add_theme_font_override("font", UiTheme.heading_font())
+	_coins.add_theme_font_size_override("font_size", 24)
+	_coins.add_theme_color_override("font_color", UiTheme.ACCENT)
+	purse.add_child(_coins)
 	_weapon = Label.new()
 	box.add_child(_weapon)
 	_gizmo = Label.new()
@@ -58,7 +66,7 @@ func _ready() -> void:
 	_hint.set_anchors_preset(Control.PRESET_CENTER)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.add_theme_font_size_override("font_size", 24)
-	_hint.add_theme_constant_override("outline_size", 6)
+	_hint.add_theme_constant_override("outline_size", 8)
 	add_child(_hint)
 	# Boss health (Throne Room)
 	_boss_label = Label.new()
@@ -67,15 +75,19 @@ func _ready() -> void:
 	_boss_bar = ProgressBar.new()
 	_boss_bar.custom_minimum_size = Vector2(420, 18)
 	_boss_bar.show_percentage = false
-	_boss_bar.modulate = Color(1, 0.45, 0.4)
+	_boss_bar.add_theme_stylebox_override("fill", UiTheme.skin("bar_fill").tinted(Color(1.0, 0.36, 0.42)))
+	_boss_label.add_theme_font_override("font", UiTheme.heading_font())
+	_boss_label.add_theme_font_size_override("font_size", 22)
+	_boss_label.add_theme_color_override("font_color", UiTheme.ACCENT)
 	add_child(_boss_bar)
 	_boss_keys = Label.new()
 	_boss_keys.add_theme_font_size_override("font_size", 18)
 	box.add_child(_boss_keys)
 	_decree = Label.new()
 	_decree.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_decree.add_theme_font_size_override("font_size", 26)
-	_decree.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
+	_decree.add_theme_font_override("font", UiTheme.heading_font())
+	_decree.add_theme_font_size_override("font_size", 30)
+	_decree.add_theme_color_override("font_color", UiTheme.ACCENT)
 	_decree.add_theme_constant_override("outline_size", 8)
 	add_child(_decree)
 	Events.gate_progress.connect(func(p): _gate_p = p; _gate_t = 0.5)
@@ -100,7 +112,9 @@ func _ready() -> void:
 	_clock = Label.new()
 	_clock.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_clock.position = Vector2(-60, 16)
-	_clock.add_theme_font_size_override("font_size", 28)
+	_clock.add_theme_font_override("font", UiTheme.heading_font())
+	_clock.add_theme_font_size_override("font_size", 32)
+	_clock.add_theme_constant_override("outline_size", 8)
 	add_child(_clock)
 	Events.boss_emote.connect(_on_boss_emote)
 
@@ -119,10 +133,10 @@ func _process(delta: float) -> void:
 	_portrait.position.x = size.x - 200
 	if _portrait.visible:
 		_portrait_name.text = "BOSS: " + Net.player_name(Game.boss_id)
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Net.player_color(Game.boss_id).darkened(0.3)
-		sb.set_corner_radius_all(16)
-		_portrait.add_theme_stylebox_override("panel", sb)
+		var boss_color := Net.player_color(Game.boss_id)
+		if boss_color != _portrait_color:
+			_portrait_color = boss_color
+			_portrait.add_theme_stylebox_override("panel", UiTheme.shadowed(UiTheme.box(boss_color.darkened(0.35), 18, UiTheme.ACCENT, 10, 3), 8))
 		_emote_t -= delta
 		if _emote_t <= 0.0:
 			_portrait_face.text = ":)"
@@ -140,12 +154,12 @@ func _process(delta: float) -> void:
 	_gate_t -= delta
 	if fuzzy == null or not is_instance_valid(fuzzy):
 		return
-	_hearts.text = "♥".repeat(fuzzy.hearts) + "♡".repeat(fuzzy.stats.hearts - fuzzy.hearts)
+	_show_hearts(fuzzy.hearts, fuzzy.stats.hearts)
 	_stamina.max_value = fuzzy.stats.stamina_max
 	_stamina.value = fuzzy.stamina
 	_stamina.modulate = Color(1, 0.4, 0.4) if fuzzy.exhausted else Color.WHITE
 	_state.text = "" if fuzzy.state == Fuzzy.State.NORMAL else Fuzzy.State.keys()[fuzzy.state]
-	_coins.text = "◎ %d coins" % Game.coins_of(fuzzy.owner_peer)
+	_coins.text = str(Game.coins_of(fuzzy.owner_peer))
 	var w := fuzzy.weapon()
 	_weapon.text = "%s (%d)" % [w.display_name, fuzzy.weapon_uses] if w else "Bare paws"
 	var g := Tuning.gizmo_def(fuzzy.gizmo_id)
@@ -155,6 +169,31 @@ func _process(delta: float) -> void:
 	# empty lines would leave a gap in the status card
 	for l in [_state, _weapon, _gizmo, _boss_keys]:
 		(l as Label).visible = (l as Label).text != ""
+
+
+## Heart icons: full ones, then empty sockets (a long Boss bar wraps into the number).
+func _show_hearts(have: int, of: int) -> void:
+	var want := Vector2i(have, of)
+	if want == _hearts_shown:
+		return
+	var lost := _hearts_shown.x > have and _hearts_shown.y == of
+	_hearts_shown = want
+	for c in _hearts.get_children():
+		c.queue_free()
+	var shown := mini(of, 8)
+	for i in shown:
+		_hearts.add_child(UiTheme.icon_rect("heart" if i < mini(have, shown) else "heart_empty", 34))
+	if of > shown:
+		var more := Label.new()
+		more.text = "%d/%d" % [have, of]
+		more.add_theme_font_override("font", UiTheme.heading_font())
+		more.add_theme_font_size_override("font_size", 22)
+		_hearts.add_child(more)
+	if lost:
+		_hearts.pivot_offset = Vector2(20, 17)
+		var tw := create_tween()
+		tw.tween_property(_hearts, "scale", Vector2(1.25, 1.25), 0.07)
+		tw.tween_property(_hearts, "scale", Vector2.ONE, 0.18)
 
 
 func _update_throne() -> void:

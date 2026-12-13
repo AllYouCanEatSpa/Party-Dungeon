@@ -21,7 +21,7 @@ func _ready() -> void:
 	add_child(center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(820, 600)
-	panel.add_theme_stylebox_override("panel", UiTheme.shadowed(UiTheme.box(UiTheme.PANEL, 22, Color(1, 1, 1, 0.1), 24), 18))
+	panel.add_theme_stylebox_override("panel", UiTheme.frame(28))
 	center.add_child(panel)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 14)
@@ -52,11 +52,7 @@ func _ready() -> void:
 	done.name = "Done"
 	done.text = "Done"
 	done.custom_minimum_size.x = 160
-	done.add_theme_stylebox_override("normal", UiTheme.box(UiTheme.ACCENT.darkened(0.1), 12, Color(1, 1, 1, 0.2), 9))
-	done.add_theme_stylebox_override("hover", UiTheme.box(UiTheme.ACCENT.lightened(0.15), 12, Color.WHITE, 9))
-	done.add_theme_color_override("font_color", UiTheme.INK)
-	done.add_theme_color_override("font_hover_color", UiTheme.INK)
-	done.add_theme_color_override("font_focus_color", UiTheme.INK)
+	UiTheme.emphasize(done)
 	done.pressed.connect(close)
 	row.add_child(done)
 	done.grab_focus.call_deferred()
