@@ -145,13 +145,26 @@ func _phase5_defaults() -> Array:
 
 	var weapons := [
 		# id, name, shape, color, tier, price, damage, reach, radius, cooldown, knockback, lift, durability, chest_weight
-		["foam_sword", "Foam Sword", WeaponDef.Shape.SWORD, Color(0.4, 0.7, 1.0), 1, 5, 1, 1.2, 0.8, 0.3, 7.0, 3.0, 16, 0.0],
-		["noodle_spear", "Noodle Spear", WeaponDef.Shape.SPEAR, Color(0.5, 1.0, 0.5), 1, 6, 1, 2.0, 0.6, 0.45, 6.0, 3.0, 14, 0.0],
-		["squeaky_hammer", "Squeaky Hammer", WeaponDef.Shape.HAMMER, Color(1.0, 0.5, 0.6), 2, 12, 2, 1.0, 1.0, 0.75, 12.0, 6.0, 12, 0.0],
-		["bonk_mace", "Bonk Mace", WeaponDef.Shape.HAMMER, Color(0.75, 0.55, 1.0), 2, 14, 2, 1.3, 0.9, 0.55, 9.0, 4.0, 14, 0.0],
-		["thunder_mallet", "Thunder Mallet", WeaponDef.Shape.HAMMER, Color(1.0, 0.9, 0.2), 3, 0, 4, 1.2, 1.3, 0.8, 16.0, 7.0, 10, 1.0],
-		["glitter_glaive", "Glitter Glaive", WeaponDef.Shape.SPEAR, Color(1.0, 0.6, 1.0), 3, 0, 3, 2.4, 0.9, 0.4, 9.0, 4.0, 18, 1.0],
+		["sword", "Sword", WeaponDef.Shape.SWORD, Color(0.75, 0.8, 0.9), 1, 5, 1, 1.3, 0.85, 0.32, 7.0, 3.0, 16, 0.0],
+		["dagger", "Dagger", WeaponDef.Shape.DAGGER, Color(0.85, 0.85, 0.95), 1, 4, 1, 0.9, 0.6, 0.16, 4.5, 2.0, 22, 0.0],
+		["bow", "Bow", WeaponDef.Shape.BOW, Color(0.65, 0.45, 0.25), 1, 6, 1, 0.0, 0.0, 0.55, 5.0, 1.5, 16, 0.0],
+		["heavy_crossbow", "Heavy Crossbow", WeaponDef.Shape.CROSSBOW, Color(0.45, 0.35, 0.3), 2, 14, 3, 0.0, 0.0, 1.1, 14.0, 4.0, 10, 0.0],
+		["repeater_crossbow", "Repeater Crossbow", WeaponDef.Shape.CROSSBOW, Color(0.55, 0.5, 0.45), 2, 12, 2, 0.0, 0.0, 0.42, 8.0, 2.5, 16, 0.0],
+		["rocket_pods", "Rocket Pods", WeaponDef.Shape.ROCKET_POD, Color(0.4, 0.5, 0.35), 3, 0, 4, 0.0, 0.0, 0.9, 16.0, 7.0, 8, 1.0],
+		["machine_gun", "Machine Gun", WeaponDef.Shape.MACHINE_GUN, Color(0.3, 0.3, 0.32), 3, 0, 1, 0.0, 0.0, 0.1, 3.0, 0.5, 90, 1.0],
+		["shotgun", "Shotgun", WeaponDef.Shape.SHOTGUN, Color(0.4, 0.3, 0.25), 3, 0, 1, 0.0, 0.0, 0.85, 4.0, 1.0, 12, 1.0],
+		["minigun", "Minigun", WeaponDef.Shape.MINIGUN, Color(0.35, 0.35, 0.4), 3, 0, 1, 0.0, 0.0, 0.05, 2.0, 0.3, 200, 0.7],
 	]
+	# id: attack, speed, gravity, life, pellets, spread, auto, homing_turn, lock_range, blast, size
+	var ranged := {
+		"bow": [22.0, 7.0, 1.6, 1, 1.0, false, 0.0, 0.0, 0.0, 0.07],
+		"heavy_crossbow": [40.0, 2.0, 1.2, 1, 0.0, false, 0.0, 0.0, 0.0, 0.09],
+		"repeater_crossbow": [32.0, 3.0, 1.2, 1, 2.0, false, 0.0, 0.0, 0.0, 0.07],
+		"rocket_pods": [15.0, 0.0, 3.0, 2, 8.0, false, 5.0, 22.0, 2.8, 0.14],
+		"machine_gun": [48.0, 0.0, 0.8, 1, 3.0, true, 0.0, 0.0, 0.0, 0.05],
+		"shotgun": [36.0, 0.0, 0.32, 7, 13.0, false, 0.0, 0.0, 0.0, 0.05],
+		"minigun": [50.0, 0.0, 0.8, 1, 6.0, true, 0.0, 0.0, 0.0, 0.05],
+	}
 	for w in weapons:
 		var d := WeaponDef.new()
 		d.id = w[0]
@@ -168,6 +181,19 @@ func _phase5_defaults() -> Array:
 		d.lift = w[11]
 		d.durability = w[12]
 		d.chest_weight = w[13]
+		if ranged.has(d.id):
+			var r: Array = ranged[d.id]
+			d.attack = WeaponDef.Attack.PROJECTILE
+			d.projectile_speed = r[0]
+			d.projectile_gravity = r[1]
+			d.projectile_life = r[2]
+			d.pellets = r[3]
+			d.spread_deg = r[4]
+			d.auto_fire = r[5]
+			d.homing_turn = r[6]
+			d.lock_range = r[7]
+			d.blast_radius = r[8]
+			d.projectile_size = r[9]
 		out.append(["res://data/weapons/%s.tres" % d.id, d])
 	out.append(["res://data/shop.tres", ShopDef.new()])
 	var cork := GizmoDef.new()

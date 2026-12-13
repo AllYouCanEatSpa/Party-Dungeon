@@ -274,9 +274,9 @@ func _run_eggs(want: int) -> void:
 	var shop: ShopBeast = main.monsters.get_node("ShopBeast")
 	hero.teleport_to(shop.global_position + Vector3(2.0, 0.3, 0), 0.0)
 	await _wait(0.8)
-	_cl_buy.rpc_id(hero.owner_peer, "foam_sword")
+	_cl_buy.rpc_id(hero.owner_peer, "sword")
 	await _wait(0.8)
-	if hero.weapon_id != "foam_sword":
+	if hero.weapon_id != "sword":
 		_failures.append("shop purchase failed (weapon '%s')" % hero.weapon_id)
 	# 6. chest
 	if not lvl.chests.is_empty():
@@ -292,7 +292,7 @@ func _run_eggs(want: int) -> void:
 	_cl_count_report.rpc()
 	await _wait(0.6)
 	for peer in _reports:
-		if _reports[peer].weapon != "foam_sword" or not _reports[peer].chest_open:
+		if _reports[peer].weapon != "sword" or not _reports[peer].chest_open:
 			_failures.append("peer %d out of sync: %s" % [peer, str(_reports[peer])])
 	_finish(_failures)
 
@@ -383,6 +383,29 @@ func _run_full(want: int) -> void:
 		if f.owner_peer != 1:
 			mate = f
 			break
+	# --- a client bot shoots a monster with a bow (client fires, host hits)
+	_stamp("shooting")
+	var start0 := lvl.start_room().global_position
+	mate.debug_command("teleport", [start0 + Vector3(-1, 0.3, 0), 0.0])
+	await _wait(0.5)
+	mate.equip_weapon("bow")
+	main.spawn_monster("brute", start0 + Vector3(-1, 0.3, -5), false)
+	await _wait(0.3)
+	var brute: Monster = null
+	for n in main.monsters.get_children():
+		if n is Monster and (n as Monster).def.id == "brute":
+			brute = n
+	var brute_hp := brute.hp if brute else 0
+	await _wait(3.0)
+	var shots := Tuning.weapon_def("bow").durability - mate.weapon_uses
+	var hurt_brute := brute == null or not is_instance_valid(brute) or brute.hp < brute_hp
+	print("NETSMOKE bow: %d arrows, brute hurt %s" % [shots, hurt_brute])
+	if shots < 1 or not hurt_brute:
+		_failures.append("client bot's arrows didn't hurt the brute (%d shots)" % shots)
+	for n in main.monsters.get_children():
+		if n is Monster:
+			n.queue_free()
+	mate.equip_weapon("sword")
 	_stamp("downed")
 	# --- downed, revived by a bot teammate across the network
 	var start := lvl.start_room().global_position

@@ -262,6 +262,14 @@ Sizes are rough side-project effort: **S** a weekend or two, **M** a few weeks, 
 
 **Done when:** the Boss drops an egg behind the group, someone yells, and the Heroes either smash it in time or fight what hatches with the weapon they just pulled from a chest.
 
+### Weapon tiers and projectiles (v0.3, Kyle) · S
+
+Built between Phase 6 and Phase 7.
+
+- Tier 1 (shop): swords, daggers, bows. Tier 2 (shop): heavy crossbows. Tier 3 (chests only): lock-on shoulder rocket pods, machine guns, shotguns, a minigun.
+- Host-authoritative projectiles: the owner asks to fire, the host rate-limits, spends ammo, picks the lock-on target and resolves every hit; every peer flies a cosmetic copy.
+- No friendly fire: shots pass through Heroes; rocket blasts only shove them.
+
 ### Phase 6 — Match Loop: First Playable 🎯 · M
 
 **Goal:** a complete match from Crowning to Results. This is the go / no-go milestone.

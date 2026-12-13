@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "machine_gun"
+display_name = "Machine Gun"
+shape = 7
+color = Color(0.3, 0.3, 0.32, 1)
+damage = 1
+reach = 0.0
+radius = 0.0
+cooldown = 0.1
+knockback = 3.0
+lift = 0.5
+durability = 90
+attack = 1
+projectile_speed = 48.0
+projectile_gravity = 0.0
+projectile_life = 0.8
+pellets = 1
+spread_deg = 3.0
+auto_fire = true
+homing_turn = 0.0
+lock_range = 0.0
+lock_cone_deg = 45.0
+blast_radius = 0.0
+projectile_size = 0.05
+tier = 3
+price = 0
+chest_weight = 1.0

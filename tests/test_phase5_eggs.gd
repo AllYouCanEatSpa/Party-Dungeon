@@ -164,12 +164,12 @@ func test_shop_sells_tier1_and_2_for_coins() -> void:
 	for w in shop.stock():
 		check(w.tier <= 2, "shop stock tier")
 	Game.coins[1] = 0
-	check_eq(shop.server_buy(1, "foam_sword"), "not enough coins")
+	check_eq(shop.server_buy(1, "sword"), "not enough coins")
 	Game.add_coins(1, 20)
-	check_eq(shop.server_buy(1, "thunder_mallet"), "not for sale", "tier 3 only from chests")
-	check_eq(shop.server_buy(1, "squeaky_hammer"), "")
-	check_eq(f.weapon_id, "squeaky_hammer")
-	check_eq(Game.coins_of(1), 20 - Tuning.weapon_def("squeaky_hammer").price)
+	check_eq(shop.server_buy(1, "minigun"), "not for sale", "tier 3 only from chests")
+	check_eq(shop.server_buy(1, "heavy_crossbow"), "")
+	check_eq(f.weapon_id, "heavy_crossbow")
+	check_eq(Game.coins_of(1), 20 - Tuning.weapon_def("heavy_crossbow").price)
 	await _teardown()
 
 

@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "heavy_crossbow"
+display_name = "Heavy Crossbow"
+shape = 5
+color = Color(0.45, 0.35, 0.3, 1)
+damage = 3
+reach = 0.0
+radius = 0.0
+cooldown = 1.1
+knockback = 14.0
+lift = 4.0
+durability = 10
+attack = 1
+projectile_speed = 40.0
+projectile_gravity = 2.0
+projectile_life = 1.2
+pellets = 1
+spread_deg = 0.0
+auto_fire = false
+homing_turn = 0.0
+lock_range = 0.0
+lock_cone_deg = 45.0
+blast_radius = 0.0
+projectile_size = 0.09
+tier = 2
+price = 14
+chest_weight = 0.0

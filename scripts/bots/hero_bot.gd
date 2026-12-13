@@ -53,6 +53,16 @@ func _physics_process(delta: float) -> void:
 		_use_gizmo(f, lvl)
 	# 1. eggs and monsters close by (and the Boss in person): go hit them
 	var threat: Node3D = null if ghost else _nearest_threat(f, 30.0 if Game.state == &"THRONE" else 6.0)
+	var w := f.weapon()
+	if threat and w and w.is_ranged():
+		var d := _flat(threat.global_position - f.global_position)
+		if d.length() < minf(14.0, w.projectile_speed * w.projectile_life * 0.8):
+			_face(f, d)
+			f.input.move = Vector2.ZERO
+			f.input.bonk = true
+			f.input.bonk_held = w.auto_fire
+			return
+	f.input.bonk_held = false
 	if threat:
 		var d := _flat(threat.global_position - f.global_position)
 		_steer(f, d)
