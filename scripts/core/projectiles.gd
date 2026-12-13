@@ -142,16 +142,11 @@ func host_spit(monster: Node3D, origin: Vector3, vel: Vector3, damage: int, knoc
 func _cl_spit(id: int, origin: Vector3, vel: Vector3, damage: int, knockback: float, source: NodePath) -> void:
 	_next_id = maxi(_next_id, id + 1)
 	Sfx.play("spit", origin)
-	var m := MeshInstance3D.new()
-	var s := SphereMesh.new()
-	s.radius = 0.16
-	s.height = 0.32
-	m.mesh = s
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.55, 0.95, 0.2)
-	mat.emission_enabled = true
-	mat.emission = Color(0.3, 0.7, 0.1)
-	m.material_override = mat
+	# a wobbly glob of spit with a couple of droplets trailing behind
+	var m := Art.ball(self, 0.16, Vector3.ZERO, Art.lit(Color(0.55, 0.95, 0.2), 0.8, 0.1), Vector3(1.0, 0.9, 1.25))
+	Art.ball(m, 0.09, Vector3(0.05, 0.03, 0.2), Art.lit(Color(0.55, 0.95, 0.2), 0.8, 0.1))
+	Art.ball(m, 0.05, Vector3(-0.04, -0.02, 0.36), Art.lit(Color(0.55, 0.95, 0.2), 0.8, 0.1))
+	remove_child(m)
 	add_child(m)
 	m.global_position = origin
 	var src := get_node_or_null(source) if not source.is_empty() else null
@@ -326,25 +321,40 @@ func shot_count() -> int:
 
 
 func _boom(pos: Vector3) -> void:
-	var m := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.5
-	sm.height = 1.0
-	m.mesh = sm
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(1, 0.55, 0.15, 0.9)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.emission_enabled = true
-	mat.emission = Color(1, 0.5, 0.1)
-	mat.emission_energy_multiplier = 3.0
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.material_override = mat
-	add_child(m)
+	# a white-hot core inside an orange fireball, a shock ring and a flash of light
+	var mat := Art.glow(Color(1, 0.55, 0.15), 3.0, 0.9).duplicate() as StandardMaterial3D
+	var m := Art.ball(self, 0.5, Vector3.ZERO, mat)
 	m.global_position = pos
+	var core_mat := Art.glow(Color(1, 0.95, 0.7), 4.0, 0.95).duplicate() as StandardMaterial3D
+	Art.ball(m, 0.3, Vector3.ZERO, core_mat)
+	var ring_mat := Art.glow(Color(1, 0.8, 0.4), 2.0, 0.7).duplicate() as StandardMaterial3D
+	var ring := Art.torus(self, 0.4, 0.5, Vector3.ZERO, ring_mat)
+	ring.global_position = pos
+	var light := OmniLight3D.new()
+	light.light_color = Color(1, 0.6, 0.25)
+	light.light_energy = 6.0
+	light.omni_range = 9.0
+	m.add_child(light)
+	for k in 6:
+		var a := TAU * k / 6.0
+		var smoke_mat := Art.paint(Color(0.2, 0.18, 0.2, 0.7), 1.0).duplicate() as StandardMaterial3D
+		var smoke := Art.ball(self, 0.3, Vector3.ZERO, smoke_mat)
+		smoke.global_position = pos
+		var st := smoke.create_tween().set_parallel(true)
+		st.tween_property(smoke, "global_position", pos + Vector3(cos(a) * 1.6, 1.2 + (k % 2) * 0.6, sin(a) * 1.6), 0.7).set_ease(Tween.EASE_OUT)
+		st.tween_property(smoke, "scale", Vector3.ONE * 2.2, 0.7)
+		st.tween_property(smoke_mat, "albedo_color:a", 0.0, 0.7)
+		st.chain().tween_callback(smoke.queue_free)
 	var tw := m.create_tween()
-	tw.tween_property(m, "scale", Vector3.ONE * 5.0, 0.25)
+	tw.tween_property(m, "scale", Vector3.ONE * 5.0, 0.25).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(mat, "albedo_color:a", 0.0, 0.35)
+	tw.parallel().tween_property(core_mat, "albedo_color:a", 0.0, 0.2)
+	tw.parallel().tween_property(light, "light_energy", 0.0, 0.35)
 	tw.tween_callback(m.queue_free)
+	var rt := ring.create_tween()
+	rt.tween_property(ring, "scale", Vector3(9, 1, 9), 0.3).set_ease(Tween.EASE_OUT)
+	rt.parallel().tween_property(ring_mat, "albedo_color:a", 0.0, 0.3)
+	rt.tween_callback(ring.queue_free)
 
 
 static func _orient(node: Node3D, vel: Vector3) -> void:
@@ -354,30 +364,24 @@ static func _orient(node: Node3D, vel: Vector3) -> void:
 
 func _shot_mesh(def: WeaponDef) -> MeshInstance3D:
 	var m := MeshInstance3D.new()
-	var mat := StandardMaterial3D.new()
+	var size := def.projectile_size
 	if def.shape == WeaponDef.Shape.BOW or def.shape == WeaponDef.Shape.CROSSBOW:
-		var b := BoxMesh.new()
-		b.size = Vector3(def.projectile_size * 0.6, def.projectile_size * 0.6, 0.7 if def.shape == WeaponDef.Shape.BOW else 0.55)
-		m.mesh = b
-		mat.albedo_color = Color(0.55, 0.4, 0.25)
+		WeaponVisual._arrow(m, Vector3.ZERO, 0.7 if def.shape == WeaponDef.Shape.BOW else 0.55, def.shape == WeaponDef.Shape.CROSSBOW)
 	elif def.shape == WeaponDef.Shape.ROCKET_POD:
-		var c := BoxMesh.new()
-		c.size = Vector3(def.projectile_size, def.projectile_size, 0.45)
-		m.mesh = c
-		mat.albedo_color = Color(0.85, 0.85, 0.8)
-		mat.emission_enabled = true
-		mat.emission = Color(1, 0.45, 0.1)
-		mat.emission_energy_multiplier = 1.5
+		# a stubby rocket: red nose, fins, and a flame out the back
+		Art.cyl(m, size * 0.5, size * 0.5, 0.34, Vector3.ZERO, Art.paint(Color(0.9, 0.9, 0.85), 0.4), Vector3(PI / 2, 0, 0), 10)
+		Art.cyl(m, 0.0, size * 0.5, 0.16, Vector3(0, 0, -0.25), Art.paint(Color(0.9, 0.2, 0.2), 0.4), Vector3(-PI / 2, 0, 0), 10)
+		for k in 4:
+			var fin := Art.box(m, Vector3(0.012, size * 0.7, 0.12), Vector3(0, 0, 0.13), Art.paint(Color(0.9, 0.2, 0.2), 0.4))
+			fin.rotation.z = TAU * k / 4.0
+			fin.position += Basis(Vector3(0, 0, 1), TAU * k / 4.0) * Vector3(0, size * 0.55, 0)
+		var fire := Props.flame(m, Vector3(0, 0, 0.17), Color(1.0, 0.6, 0.2), 0.45)
+		fire.rotation.x = PI / 2
 	else:
-		var b := BoxMesh.new()
-		b.size = Vector3(def.projectile_size, def.projectile_size, 0.35)
-		m.mesh = b
-		mat.albedo_color = Color(1, 0.9, 0.5)
-		mat.emission_enabled = true
-		mat.emission = Color(1, 0.8, 0.3)
-		mat.emission_energy_multiplier = 2.0
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.material_override = mat
+		# tracer: a hot streak that blooms
+		var streak := Art.capsule(m, size * 0.45, 0.5, Vector3.ZERO, Art.glow(Color(1, 0.85, 0.4), 3.5), Vector3(PI / 2, 0, 0))
+		streak.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Art.capsule(m, size * 0.9, 0.7, Vector3(0, 0, 0.1), Art.glow(Color(1, 0.6, 0.2), 1.5, 0.3), Vector3(PI / 2, 0, 0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return m
 
 
