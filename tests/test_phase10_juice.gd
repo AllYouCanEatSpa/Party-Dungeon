@@ -89,6 +89,15 @@ func test_ui_theme() -> void:
 	check(t.has_stylebox("normal", "Button"))
 	check(t.has_stylebox("panel", "PanelContainer"))
 	check(UiTheme.make() == t, "one shared theme")
+	UiTheme.install()
+	check(ThemeDB.get_default_theme().has_stylebox("panel", "PanelContainer"), "installed into the default theme")
+	var c := Control.new()
+	var layer := CanvasLayer.new()
+	root.add_child(layer)
+	layer.add_child(c)
+	UiTheme.fill(c)
+	await tree.process_frame
+	check(c.size.is_equal_approx(c.get_viewport_rect().size), "fill() covers the screen (got %s)" % c.size)
 
 
 func test_theme_props_dress_rooms() -> void:

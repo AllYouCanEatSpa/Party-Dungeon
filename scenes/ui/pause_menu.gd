@@ -7,29 +7,36 @@ var _settings: SettingsMenu
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	UiTheme.fill(self)
 	visible = false
 	var bg := ColorRect.new()
-	bg.color = Color(0, 0, 0, 0.45)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.color = Color(0.03, 0.02, 0.06, 0.6)
+	UiTheme.fill(bg)
 	add_child(bg)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	UiTheme.fill(center)
 	add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(300, 0)
+	panel.custom_minimum_size = Vector2(380, 0)
+	panel.add_theme_stylebox_override("panel", UiTheme.shadowed(UiTheme.box(UiTheme.PANEL, 22, Color(1, 1, 1, 0.1), 26), 18))
 	center.add_child(panel)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
+	col.add_theme_constant_override("separation", 12)
 	panel.add_child(col)
-	var title := Label.new()
-	title.text = "Paused (the match keeps going!)"
+	var title := UiTheme.title("Paused", 40)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	col.add_child(title)
+	var sub := Label.new()
+	sub.text = "The match keeps going!"
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_color_override("font_color", UiTheme.TEXT_DIM)
+	col.add_child(sub)
+	col.add_child(HSeparator.new())
 	for b in [["Resume", close], ["Settings", open_settings], ["Leave match", leave]]:
 		var btn := Button.new()
 		btn.name = str(b[0]).replace(" ", "")
 		btn.text = b[0]
+		btn.custom_minimum_size.y = 52
 		btn.pressed.connect(b[1])
 		col.add_child(btn)
 
@@ -46,12 +53,17 @@ func _unhandled_input(event: InputEvent) -> void:
 func open() -> void:
 	visible = true
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	(find_child("Resume", true, false) as Button).grab_focus.call_deferred()
 
 
 func close() -> void:
+	var was_open := visible
 	visible = false
 	if _settings:
 		_settings.close()
+	# back to playing: grab the mouse again so the camera turns without an extra click
+	if was_open and Game.in_session() and not Game.local_is_boss():
+		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
 
 func open_settings() -> void:
