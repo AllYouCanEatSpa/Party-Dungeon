@@ -3,6 +3,7 @@ extends Node
 ## Reads the local keyboard/mouse/gamepad into the parent Fuzzy's FuzzyInput.
 
 var camera: HeroCamera
+var _sprint_toggled := false
 
 
 func _ready() -> void:
@@ -15,7 +16,14 @@ func _physics_process(_delta: float) -> void:
 		return
 	var i := fuzzy.input
 	i.move = Input.get_vector("move_left", "move_right", "move_back", "move_forward")
-	i.sprint = Input.is_action_pressed("sprint")
+	if Settings.value("access", "hold_to_sprint"):
+		i.sprint = Input.is_action_pressed("sprint")
+	else:
+		if Input.is_action_just_pressed("sprint"):
+			_sprint_toggled = not _sprint_toggled
+		if i.move.length() < 0.1:
+			_sprint_toggled = false
+		i.sprint = _sprint_toggled
 	if Input.is_action_just_pressed("jump"):
 		i.jump = true
 	if Input.is_action_just_pressed("bonk") and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:

@@ -89,6 +89,10 @@ Heroes are only visible to the Boss near ready traps or while making noise (spri
 
 Everything is generated in code, so there are no art or audio files yet: shell-texture fur on every Fuzzy, procedural waddle, lean, hop, breathing and ghost float, hit-stop and cartoon stars on hits, fluffier puffs, crowning confetti, a rounded UI theme, and wall dressing per dungeon theme (torches, icicles, glowing mushrooms). Sounds come from a tiny synthesizer (`Synth`, `Sfx`): every trap has its own telegraph warble so you learn traps by ear. Music has four layers that come in as the Doom Clock runs down, and in the Throne Room each Boss gets their own **Boss Anthem**. Real art and audio can replace these one piece at a time.
 
+### Settings
+
+**Settings** is in the main menu, and in the pause menu during a match (Esc, or Start on a gamepad; the match keeps running). It covers graphics (fullscreen, V-Sync, fur, shadows, 3D resolution, frame cap), audio (master, effects, music, voice chat), voice (mic mode and input device), controls (mouse sensitivity, invert Y, rebinding every main action) and accessibility (screen shake, flashing effects, text size, hold or toggle sprint). Everything applies immediately and is saved to `user://settings.cfg`. **Leave match** in the pause menu takes you back to the main menu. If the host leaves, everyone goes back to the menu with a message. If the Boss quits during the Run, the Heroes win; if the Boss quits before the Run, everyone goes back to the lobby.
+
 ## Checks
 
 Everything runs locally. There are deliberately **no GitHub Actions workflows** in this repo.
@@ -107,6 +111,7 @@ godot --headless --fixed-fps 60 --path . res://tests/test_runner.tscn -- --filte
 | `tools/net_smoke.sh [N] [throw\|dungeon\|match\|eggs\|full]` | N-instance headless network test on localhost (grab/throw/bonk, dungeon layout hashes, a Phase 4 match round trip, eggs/monsters/coins/shop/chests, or `full`: a whole match with bots, revive, ghost heal, Campfire, Throne Gate, Throne Room, Results and a rematch; `voice`: Boss PA, a loud Hero heard in 3D and spotted by the Boss) |
 | `tools/build_room_kit.gd` | Rebuilds the gray-box room scenes and their `RoomDef`s from `RoomKit.SPECS` |
 | `tools/setup_input_map.gd` | Rewrites the input map in `project.godot` from one readable table |
+| `tools/release.sh` | Local release build: checks, a `.pck` that is smoke-booted, and Windows/Linux exports when templates are installed. See [docs/RELEASE.md](docs/RELEASE.md) |
 | `tools/analyze_logs.gd` | Reads `user://match_logs/` and prints win rates per Hero count with tuning hints: `godot --headless --path . --script res://tools/analyze_logs.gd` |
 | `tools/generate_data.gd` | Writes default tuning `.tres` files into `data/` (never overwrites unless `--force`) |
 

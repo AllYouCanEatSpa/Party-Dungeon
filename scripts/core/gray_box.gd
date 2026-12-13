@@ -42,7 +42,8 @@ static func add_default_lighting(parent: Node) -> void:
 	var sun := DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-55, 35, 0)
-	sun.shadow_enabled = true
+	sun.shadow_enabled = bool(Settings.value("graphics", "shadows"))
+	sun.add_to_group(&"shadow_lights")
 	parent.add_child(sun)
 	var env := WorldEnvironment.new()
 	env.name = "Environment"

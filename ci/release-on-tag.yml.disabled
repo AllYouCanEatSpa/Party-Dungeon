@@ -1,0 +1,25 @@
+# DISABLED ON PURPOSE. Kyle asked for no GitHub Actions minutes, so this file lives in
+# ci/ (GitHub only runs files in .github/workflows/) and has a .disabled suffix.
+# To turn it on later: copy to .github/workflows/release.yml. It builds on every v* tag.
+name: release
+on:
+  push:
+    tags: ["v*"]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot and export templates
+        run: |
+          V=4.7.1
+          curl -sL -o godot.zip https://github.com/godotengine/godot/releases/download/${V}-stable/Godot_v${V}-stable_linux.x86_64.zip
+          unzip -q godot.zip && sudo mv Godot_v${V}-stable_linux.x86_64 /usr/local/bin/godot
+          curl -sL -o t.tpz https://github.com/godotengine/godot/releases/download/${V}-stable/Godot_v${V}-stable_export_templates.tpz
+          mkdir -p ~/.local/share/godot/export_templates/${V}.stable
+          unzip -q t.tpz -d /tmp/t && mv /tmp/t/templates/* ~/.local/share/godot/export_templates/${V}.stable/
+      - run: tools/release.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: party-dungeon
+          path: build/

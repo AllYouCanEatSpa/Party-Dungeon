@@ -86,7 +86,31 @@ func _ready() -> void:
 		_doom_override = LaunchArgs.get_int("doom", 600)
 	state_node = _make_state(&"LOBBY")
 	Events.player_registered.connect(_on_player_registered)
+	Events.player_unregistered.connect(_on_player_left)
 	Net.server_closed.connect(func(_r): _cl_transition(&"LOBBY", {}))
+
+
+## Anyone: leave the match and go back to the main menu. If we are the host, every
+## client gets "The host left the game." and goes back to theirs.
+func leave_match() -> void:
+	Net.leave()
+	Net.server_closed.emit("You left the match.")
+
+
+## Host: someone dropped out mid-match.
+func _on_player_left(id: int) -> void:
+	if not multiplayer.is_server():
+		return
+	if id == boss_id:
+		match state:
+			&"CROWNING", &"BOSS_PREP":
+				boss_id = 0
+				transition(&"LOBBY")
+			&"RUN":
+				end_match("heroes", "boss_left")
+		return
+	if state in [&"RUN", &"THRONE"] and hero_ids().is_empty():
+		end_match("boss", "heroes_left")
 
 
 func _process(delta: float) -> void:
