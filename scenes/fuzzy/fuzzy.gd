@@ -142,8 +142,8 @@ func _follow_network(delta: float) -> void:
 		return
 	velocity = net_vel
 	var goal := net_pos + net_vel * SYNC_INTERVAL
-	if global_position.distance_to(goal) > 2.5:
-		global_position = net_pos  # teleport / respawn
+	if global_position.distance_to(goal) > 1.5:
+		global_position = net_pos  # teleport / respawn: jump, never sweep through others
 	else:
 		global_position = global_position.lerp(goal, 1.0 - exp(-15.0 * delta))
 	rotation.y = lerp_angle(rotation.y, net_rot_y, 1.0 - exp(-15.0 * delta))

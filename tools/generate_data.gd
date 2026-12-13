@@ -25,6 +25,7 @@ func _init() -> void:
 func _defaults() -> Array:
 	var out: Array = []
 	out.append(["res://data/fuzzy_stats.tres", FuzzyStats.new()])
+	out.append(["res://data/scaling_table.tres", ScalingTable.new()])
 	return out
 
 

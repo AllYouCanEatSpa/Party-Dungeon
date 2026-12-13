@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RoomDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/dungeon/rooms/throne_room.tscn" id="1_m11st"]
+[ext_resource type="Script" path="res://scripts/resources/room_def.gd" id="2_sfaa4"]
+
+[resource]
+script = ExtResource("2_sfaa4")
+id = "throne_room"
+scene = ExtResource("1_m11st")
+tags = PackedStringArray("throne")
+size_cells = Vector2i(5, 5)
+door_positions = PackedVector3Array(0, 0, 10)
+door_dirs = PackedInt32Array(2)
+socket_positions = PackedVector3Array()
+socket_kinds = PackedStringArray()
+socket_yaws = PackedFloat32Array()
+loot_positions = PackedVector3Array()
+chest_positions = PackedVector3Array()
+trap_budget = 0

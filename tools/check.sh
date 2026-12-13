@@ -21,6 +21,7 @@ fi
 echo "== smoke: main menu, then solo playground"
 out=$("$GODOT" --headless --path . --quit-after 180 2>&1 || true)
 out+=$("$GODOT" --headless --path . --quit-after 300 -- --solo 2>&1 || true)
+out+=$("$GODOT" --headless --path . --quit-after 300 -- --solo --level=dungeon 2>&1 || true)
 if echo "$out" | grep -E "SCRIPT ERROR|Parse Error|ERROR:" ; then
   echo "smoke test found errors"; exit 1
 fi
