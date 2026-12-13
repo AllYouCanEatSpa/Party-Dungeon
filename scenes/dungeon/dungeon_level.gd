@@ -14,6 +14,8 @@ var rooms: Array[DungeonRoom] = []
 var chests: Array[WeaponChest] = []
 var traps: Array[Trap] = []
 var gate: ThroneGate
+## Throne Room traps the Boss fires from the radial menu
+var arena_traps: Array[Trap] = []
 var _barriers: Array[Node] = []
 var _decor: Node3D
 var nav_region: NavigationRegion3D
@@ -69,6 +71,7 @@ func build() -> void:
 		trap.transform = pr.xform() * local
 		add_child(trap)
 		traps.append(trap)
+	_build_arena_traps()
 	for r in rooms:
 		if r.room_id == "throne_gate":
 			gate = ThroneGate.new()
@@ -125,6 +128,27 @@ func spawn_point(i: int) -> Vector3:
 	if spawns and spawns.get_child_count() > 0:
 		return (spawns.get_child(i % spawns.get_child_count()) as Node3D).global_position
 	return start.global_position + Vector3(0, 0.3, 0)
+
+
+func _build_arena_traps() -> void:
+	var throne := throne_room()
+	var def := Tuning.trap_def(Game.rules.arena_trap_id) if Game.rules else null
+	var sockets := throne.get_node_or_null("ArenaSockets") if throne else null
+	if def == null or sockets == null:
+		return
+	for k in sockets.get_child_count():
+		if k == 6:
+			continue  # right in front of the dais
+		var m := sockets.get_child(k) as Node3D
+		var trap := Trap.create(def)
+		trap.name = "Arena_%d" % k
+		trap.room_index = throne.index
+		trap.socket_index = 100 + k
+		trap.level = self
+		trap.transform = throne.transform * m.transform
+		add_child(trap)
+		traps.append(trap)
+		arena_traps.append(trap)
 
 
 func campfire_room() -> DungeonRoom:

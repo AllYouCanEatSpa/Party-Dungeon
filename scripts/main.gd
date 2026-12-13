@@ -32,6 +32,8 @@ var boss_sight: BossSight
 var boss_hud: BossHUD
 var crowning_ui: CrowningUI
 var results_ui: ResultsUI
+var boss_abilities: BossAbilities
+var radial_menu: RadialMenu
 var hero_life: HeroLife
 var match_stats: MatchStats
 var _downed_for := 0.0
@@ -57,6 +59,9 @@ func _ready() -> void:
 	_add(world, Fx.new(), "Fx")
 	_add(world, Pings.new(), "Pings")
 	_add(world, Projectiles.new(), "Projectiles")
+	boss_abilities = BossAbilities.new()
+	boss_abilities.main = self
+	_add(world, boss_abilities, "BossAbilities")
 	hero_life = HeroLife.new()
 	hero_life.main = self
 	_add(world, hero_life, "HeroLife")
@@ -88,7 +93,15 @@ func _ready() -> void:
 	boss_hud.visible = false
 	crowning_ui = _add(ui, CrowningUI.new(), "Crowning")
 	shop_ui = _add(ui, ShopUI.new(), "Shop")
+	radial_menu = RadialMenu.new()
+	radial_menu.main = self
+	radial_menu.camera = hero_camera
+	_add(ui, radial_menu, "RadialMenu")
+	_add(ui, Banner.new(), "Banner")
 	results_ui = _add(ui, ResultsUI.new(), "Results")
+	Events.gate_opened.connect(func():
+		Events.banner.emit("THE THRONE GATE OPENS!", Color(0.9, 0.8, 1.0), 2.5)
+		Events.camera_shake.emit(0.4))
 	overseer.boss_eggs = boss_eggs
 	boss_hud.boss_eggs = boss_eggs
 	Events.egg_hatched.connect(func(_egg, monster_id, pos): if multiplayer.is_server(): spawn_monster(monster_id, pos, false))
@@ -263,13 +276,32 @@ func _on_state_entered(state_name: StringName, _d: Dictionary) -> void:
 				if multiplayer.is_server():
 					_spawn_ghost_orbs(dl)
 		&"THRONE":
+			boss_abilities.reset()
+			Events.banner.emit("KING %s DESCENDS!" % Net.player_name(Game.boss_id).to_upper(), Net.player_color(Game.boss_id).lightened(0.3), 3.0)
 			if Game.local_is_boss():
 				if has_node("BossBot"):
 					get_node("BossBot").queue_free()
 				boss_sight.reset()
 				_use_hero_view()
 		&"RESULTS":
-			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+			_finale_moment(_d)
+
+
+## Victory / defeat moment before the Results card.
+func _finale_moment(d: Dictionary) -> void:
+	var heroes_won: bool = d.get("winner", "") == "heroes"
+	var text := "THE CROWN FALLS!" if heroes_won else "LONG LIVE THE KING!"
+	if d.get("reason", "") == "doom":
+		text = "DOOM! THE DUNGEON COLLAPSES!"
+	Events.banner.emit(text, Color(0.6, 1, 0.6) if heroes_won else Color(1, 0.5, 0.4), Game.rules.finale_moment_time)
+	Events.camera_shake.emit(0.5)
+	var boss := RunRules.boss_form(self)
+	if boss:
+		for k in 3:
+			Fx._spawn_puff(world, boss.global_position + Vector3.UP * (boss.stats.height + 0.3 * k), Color(1, 0.82, 0.2))
+	await get_tree().create_timer(Game.rules.finale_moment_time).timeout
+	if Game.state == &"RESULTS":
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
 
 ## Host: the Gizmo rack in the Start room, one Gizmo per Hero, alternating kinds.
@@ -308,7 +340,7 @@ func spawn_boss_form() -> void:
 	if dl == null or players.has_node(str(Game.boss_id)):
 		return
 	var id := Game.boss_id
-	player_spawner.spawn({"id": id, "name": Net.player_name(id), "color": Net.player_color(id), "pos": dl.throne_seat(), "boss_form": true})
+	player_spawner.spawn({"id": id, "name": Net.player_name(id), "color": Net.player_color(id), "pos": dl.throne_seat() + Vector3.UP * 5.0, "boss_form": true})
 
 
 func _fly_off_later() -> void:
@@ -372,6 +404,8 @@ func _attach_local_controls(f: Fuzzy) -> void:
 		var pi := PlayerInput.new()
 		pi.camera = hero_camera
 		_add(f, pi, "PlayerInput")
+		if f.is_boss_form:
+			_add(f, BossFormInput.new(), "BossFormInput")
 	hero_camera.target = f
 	hero_hud.fuzzy = f
 

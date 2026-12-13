@@ -38,6 +38,34 @@ enum CrownMode { ROTATE, RANDOM, VOLUNTEER, UNDERDOG }
 @export var boss_form_scale: float = 1.6
 @export var boss_bonk_damage: int = 1
 @export var boss_hurt_invuln: float = 0.35
+## Crown Toss: the crown flies out like a boomerang and comes back
+@export var crown_toss_cooldown: float = 5.0
+@export var crown_toss_range: float = 11.0
+@export var crown_toss_speed: float = 15.0
+@export var crown_toss_damage: int = 1
+@export var crown_toss_knockback: float = 9.0
+## Royal Stomp: a telegraphed shockwave around the Boss
+@export var stomp_cooldown: float = 7.0
+@export var stomp_windup: float = 0.7
+@export var stomp_radius: float = 4.5
+@export var stomp_damage: int = 1
+@export var stomp_launch: float = 9.0
+## Decree: a royal rule for a few seconds; Heroes who break it get zapped
+@export var decree_cooldown: float = 16.0
+@export var decree_time: float = 7.0
+@export var decree_grace: float = 1.0
+@export var decree_damage: int = 1
+@export var decree_zap_interval: float = 1.5
+## Tantrum at half health: faster Boss, faster abilities, arena traps go off on their own
+@export var tantrum_speed_mult: float = 1.35
+@export var tantrum_cooldown_mult: float = 0.6
+@export var tantrum_trap_interval: float = 3.5
+## Arena trap kind on the Throne Room sockets (socket 6 faces the dais and stays empty)
+@export var arena_trap_id: String = "spike_floor"
+## Eggs thrown in the Throne Room land this far in front of the Boss
+@export var throne_egg_throw: float = 4.0
+## Seconds of victory/defeat moment before the Results card
+@export var finale_moment_time: float = 2.5
 @export_group("Results")
 @export var results_time: float = 25.0
 @export var win_party_points: int = 3

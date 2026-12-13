@@ -197,7 +197,8 @@ func test_full_match_loop_offline() -> void:
 	check_eq(Game.last_result.get("winner"), "boss")
 	check_eq(Game.last_result.get("reason"), "doom")
 	check_eq(Game.party_points.get(1, 0), Game.rules.win_party_points, "winner gets Party Points")
-	check(main.results_ui.visible, "results screen up")
+	await physics_frames(int(Game.rules.finale_moment_time * 60) + 5)
+	check(main.results_ui.visible, "results screen up after the finale moment")
 	# Rematch → into the Throne Room → the Boss is bonked → Heroes win
 	Game.start_match(22, 1)
 	await physics_frames(2)

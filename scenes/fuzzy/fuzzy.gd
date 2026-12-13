@@ -163,7 +163,7 @@ func carrier_node() -> Fuzzy:
 func _physics_process(delta: float) -> void:
 	if is_multiplayer_authority():
 		wants_revive = input.grab_held and held == null and state == State.NORMAL
-		if input.consume_ping():
+		if input.consume_ping() and not is_boss_form:
 			Pings.ping(get_tree(), global_position + forward() * 2.5, owner_peer)
 		simulate(delta)
 		net_pos = global_position
@@ -711,7 +711,7 @@ func teleport_to(pos: Vector3, yaw: float) -> void:
 func apply_knockback(impulse: Vector3, force_tumble: bool = false) -> void:
 	if is_multiplayer_authority():
 		_own_knockback(impulse, force_tumble)
-	elif multiplayer.is_server():
+	elif multiplayer.is_server() and Net.is_online():
 		_own_knockback.rpc_id(owner_peer, impulse, force_tumble)
 
 
@@ -781,6 +781,29 @@ func _own_revived() -> void:
 		return
 	_invuln = stats.hurt_invuln_time
 	_set_state(State.NORMAL)
+
+
+## Host: the Boss form throws a Tantrum (faster, angrier).
+func start_tantrum(speed_mult: float) -> void:
+	if multiplayer.is_server():
+		Net.send(owner_peer, self, &"_own_tantrum", [speed_mult])
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _own_tantrum(speed_mult: float) -> void:
+	if multiplayer.get_remote_sender_id() not in [0, 1]:
+		return
+	stats = stats.duplicate()
+	stats.walk_speed *= speed_mult
+	stats.sprint_speed *= speed_mult
+
+
+## Everyone: tint the Boss red for the Tantrum.
+func tantrum_look() -> void:
+	if _body_mat:
+		_body_mat.albedo_color = fur_color.lerp(Color(1, 0.15, 0.1), 0.45)
+		_body_mat.emission_enabled = true
+		_body_mat.emission = Color(0.6, 0.05, 0.0)
 
 
 ## Host only: bleed-out finished. Ghosts lose their items.

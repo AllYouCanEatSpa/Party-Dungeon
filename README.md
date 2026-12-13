@@ -70,6 +70,7 @@ Heroes are only visible to the Boss near ready traps or while making noise (spri
 - **Wipe**: if every Hero is down or a ghost, the Boss wins.
 - **Throne Gate**: it only opens when two Heroes (or every living Hero, if fewer) push it together.
 - **Throne Room**: when a living Hero walks in, the Boss drops into the room in person as a big crowned Fuzzy, in third person. Bonk the Boss to 0 hearts to win.
+- **The Boss in person** (Throne Room): right mouse or E = **Crown Toss** (a boomerang crown), F = **Royal Stomp** (a telegraphed shockwave), Q = **Decree** (No Jumping, No Running, or Keep Moving; Heroes who break it get zapped), 1–6 = throw a saved egg into the arena, hold Tab and flick the mouse = spring an arena trap. At half health the Boss throws a **Tantrum**: faster, abilities recharge quicker, and arena traps go off on their own.
 - **Results** shows the winner, awards (Egg Smasher, Field Medic, Royal Pain and others) and Party Points. The host picks Rematch or Lobby. Each match writes a JSON log to `user://match_logs/`.
 
 ## Checks

@@ -63,6 +63,9 @@ func _label(parent: Node, font_size: int) -> Label:
 
 
 func _show(r: Dictionary) -> void:
+	await get_tree().create_timer(Game.rules.finale_moment_time).timeout
+	if Game.state != &"RESULTS":
+		return
 	visible = true
 	var heroes_won: bool = r.get("winner", "") == "heroes"
 	var local_won := heroes_won != Game.local_is_boss()
