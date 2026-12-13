@@ -139,3 +139,17 @@ func test_swinging_log_launches_and_hurts() -> void:
 	check(hit, "log should hit the Fuzzy standing under it")
 	await physics_frames(3)
 	check(f.state == Fuzzy.State.TUMBLE, "big log hit tumbles")
+
+
+func test_swinging_log_stays_on_its_ropes() -> void:
+	var log := SwingingLog.new()
+	log.position = Vector3(0, 4.6, 0)
+	root.add_child(log)
+	var body := log.get_node("Arm/Log") as Node3D
+	for i in 50:
+		await physics_frames(3)
+		var expected := (log.get_node("Arm") as Node3D).global_transform * Vector3(0, -log.rope_length, 0)
+		if body.global_position.distance_to(expected) > 0.05:
+			check(false, "log drifted %.2f m off its ropes at frame %d" % [body.global_position.distance_to(expected), i * 3])
+			return
+	check(absf(log.angle) > 0.01, "log is swinging")

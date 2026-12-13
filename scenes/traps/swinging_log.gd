@@ -36,17 +36,33 @@ func _ready() -> void:
 	for side in [-1.0, 1.0]:
 		var rope := MeshInstance3D.new()
 		var rm := CylinderMesh.new()
-		rm.top_radius = 0.04
-		rm.bottom_radius = 0.04
+		rm.top_radius = 0.05
+		rm.bottom_radius = 0.05
 		rm.height = rope_length
+		rm.radial_segments = 8
 		rope.mesh = rm
-		rope.material_override = GrayBox.material(Color(0.6, 0.5, 0.35))
+		rope.material_override = Surfaces.material("bark", Color(0.85, 0.72, 0.5), false, 0.4)
 		rope.position = Vector3(side * log_length * 0.4, -rope_length * 0.5, 0)
 		_arm.add_child(rope)
+		# a rope wrap where it holds the log, and an iron ring round the beam above
+		for top in [false, true]:
+			var ring := MeshInstance3D.new()
+			var tm := TorusMesh.new()
+			tm.inner_radius = 0.17 if top else log_radius - 0.01
+			tm.outer_radius = 0.25 if top else log_radius + 0.09
+			ring.mesh = tm
+			ring.position = Vector3(side * log_length * 0.4, 0.15 if top else -rope_length, 0)
+			ring.rotation_degrees.z = 90
+			ring.material_override = GrayBox.material(Color(0.3, 0.3, 0.33)) if top else Surfaces.material("bark", Color(0.85, 0.72, 0.5), false, 0.4)
+			_arm.add_child(ring)
 
 	_body = AnimatableBody3D.new()
 	_body.name = "Log"
 	_body.position = Vector3(0, -rope_length, 0)
+	# Follow the swinging arm directly. With sync_to_physics on, the body's transform
+	# was driven by the physics server and drifted away from the ropes (the log hung
+	# in the wrong place, not under its ropes).
+	_body.sync_to_physics = false
 	_arm.add_child(_body)
 	var shape := CylinderShape3D.new()
 	shape.radius = log_radius
@@ -62,7 +78,7 @@ func _ready() -> void:
 	mesh.height = log_length
 	mi.mesh = mesh
 	mi.rotation_degrees.z = 90
-	mi.material_override = GrayBox.material(Color(0.55, 0.35, 0.2))
+	mi.material_override = Surfaces.material("bark", Color(0.62, 0.42, 0.28), false, 1.0)
 	_body.add_child(mi)
 
 	_area = Area3D.new()
