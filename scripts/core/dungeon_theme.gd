@@ -4,19 +4,37 @@ class_name DungeonTheme
 
 const THEMES := [
 	{
-		"id": "keep", "name": "The Old Keep",
-		"tint": Color(1, 1, 1), "sky": Color(0.18, 0.16, 0.22),
-		"ambient": Color(0.6, 0.6, 0.7), "sun": Color(1, 0.96, 0.9), "banner": Color(0.9, 0.8, 0.6),
+		"id": "keep", "name": "The Old Keep", "flavour": "",
+		"tint": Color(1, 1, 1), "sky": Color(0.16, 0.1, 0.24),
+		"ambient": Color(0.5, 0.5, 0.75), "sun": Color(0.62, 0.7, 1.0), "banner": Color(0.9, 0.8, 0.6),
+		"glow": Color(1.0, 0.6, 0.22),
+		"look": {
+			"sky_top": Color(0.03, 0.03, 0.08), "sky_horizon": Color(0.16, 0.1, 0.24), "ground": Color(0.04, 0.03, 0.06),
+			"ambient": Color(0.62, 0.6, 0.78), "ambient_energy": 0.5, "sun": Color(0.78, 0.82, 1.0), "sun_energy": 0.6,
+			"sun_angle": Vector3(-62, 35, 0), "fog": Color(0.2, 0.15, 0.3), "fog_density": 0.012,
+		},
 	},
 	{
-		"id": "frost", "name": "Frost Caverns",
-		"tint": Color(0.9, 0.96, 1.06), "sky": Color(0.1, 0.16, 0.24),
-		"ambient": Color(0.6, 0.65, 0.75), "sun": Color(0.8, 0.9, 1.0), "banner": Color(0.6, 0.85, 1.0),
+		"id": "frost", "name": "Frost Caverns", "flavour": "snow",
+		"tint": Color(0.96, 1.0, 1.0), "sky": Color(0.14, 0.24, 0.36),
+		"ambient": Color(0.55, 0.7, 0.9), "sun": Color(0.75, 0.88, 1.0), "banner": Color(0.6, 0.85, 1.0),
+		"glow": Color(0.45, 0.8, 1.0),
+		"look": {
+			"sky_top": Color(0.02, 0.05, 0.12), "sky_horizon": Color(0.14, 0.24, 0.36), "ground": Color(0.03, 0.05, 0.08),
+			"ambient": Color(0.68, 0.74, 0.86), "ambient_energy": 0.55, "sun": Color(0.86, 0.92, 1.0), "sun_energy": 0.75,
+			"sun_angle": Vector3(-62, 35, 0), "fog": Color(0.3, 0.42, 0.55), "fog_density": 0.016,
+		},
 	},
 	{
-		"id": "mushroom", "name": "Mushroom Hollow",
-		"tint": Color(1.0, 0.92, 1.02), "sky": Color(0.16, 0.1, 0.18),
-		"ambient": Color(0.66, 0.58, 0.68), "sun": Color(1.0, 0.85, 0.95), "banner": Color(0.95, 0.6, 0.9),
+		"id": "mushroom", "name": "Mushroom Hollow", "flavour": "moss",
+		"tint": Color(1.0, 0.98, 1.0), "sky": Color(0.2, 0.1, 0.22),
+		"ambient": Color(0.6, 0.5, 0.7), "sun": Color(0.8, 0.75, 1.0), "banner": Color(0.95, 0.6, 0.9),
+		"glow": Color(0.95, 0.4, 0.85),
+		"look": {
+			"sky_top": Color(0.04, 0.02, 0.07), "sky_horizon": Color(0.2, 0.1, 0.22), "ground": Color(0.04, 0.03, 0.05),
+			"ambient": Color(0.68, 0.6, 0.76), "ambient_energy": 0.5, "sun": Color(0.86, 0.8, 1.0), "sun_energy": 0.55,
+			"sun_angle": Vector3(-62, 35, 0), "fog": Color(0.26, 0.14, 0.3), "fog_density": 0.014,
+		},
 	},
 ]
 
@@ -33,26 +51,12 @@ static func by_id(id: String) -> Dictionary:
 	return THEMES[0]
 
 
-## Recolours every mesh under `root` and the level's light and environment.
+## Re-skins the level's stone for the theme (mossy, snowy or plain) and sets its
+## light and sky. Layout and gameplay don't change.
 static func apply(root: Node, theme: Dictionary) -> void:
-	var tint: Color = theme.tint
-	var cache := {}
-	for mi in root.find_children("*", "MeshInstance3D", true, false):
-		var m := (mi as MeshInstance3D).material_override as StandardMaterial3D
-		if m == null:
-			continue
-		if not cache.has(m):
-			var c := m.duplicate() as StandardMaterial3D
-			c.albedo_color = Color(m.albedo_color.r * tint.r, m.albedo_color.g * tint.g, m.albedo_color.b * tint.b, m.albedo_color.a).clamp()
-			cache[m] = c
-		(mi as MeshInstance3D).material_override = cache[m]
-	var env := root.get_node_or_null("Environment") as WorldEnvironment
-	if env and env.environment:
-		env.environment.background_color = theme.sky
-		env.environment.ambient_light_color = theme.ambient
-	var sun := root.get_node_or_null("Sun") as DirectionalLight3D
-	if sun:
-		sun.light_color = theme.sun
+	Art.variant = str(theme.get("flavour", ""))
+	Art.reskin(root, theme.tint)
+	GrayBox.apply_look(root, theme.get("look", GrayBox.NIGHT))
 
 
 ## Decorative dressing per theme along room walls: torches (Keep), icicles (Frost),

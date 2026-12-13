@@ -33,7 +33,7 @@ func build() -> void:
 	layout = gen.generate(seed, heroes)
 	if layout == null:
 		return
-	GrayBox.add_default_lighting(self)
+	GrayBox.add_default_lighting(self, GrayBox.NIGHT)
 	geometry = Node3D.new()
 	geometry.name = "Rooms"
 	geometry.add_to_group(NAV_GROUP)
@@ -83,7 +83,8 @@ func build() -> void:
 			gate.transform = r.global_transform
 			add_child(gate)
 	theme = DungeonTheme.for_seed(seed)
-	Surfaces.dress(self)
+	if LaunchArgs.has("theme"):  # dev flag for screenshots; every peer must pass the same one
+		theme = DungeonTheme.by_id(LaunchArgs.get_str("theme"))
 	DungeonTheme.apply(self, theme)
 	DungeonTheme.add_props(self, rooms, theme, seed)
 	_bake_navigation()
