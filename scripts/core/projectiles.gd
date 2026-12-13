@@ -109,6 +109,7 @@ func _cl_fire(first: int, shooter_path: NodePath, weapon_id: String, origin: Vec
 	if def == null or not is_inside_tree():
 		return
 	_next_id = maxi(_next_id, first + dirs.size())
+	Sfx.play("rocket" if def.blast_radius > 0.0 else ("twang" if def.shape in [WeaponDef.Shape.BOW, WeaponDef.Shape.CROSSBOW] else "shoot"), origin)
 	var shooter := get_node_or_null(shooter_path) as Fuzzy
 	var lock := get_node_or_null(lock_path) as Node3D if not lock_path.is_empty() else null
 	for i in dirs.size():
@@ -140,6 +141,7 @@ func host_spit(monster: Node3D, origin: Vector3, vel: Vector3, damage: int, knoc
 @rpc("authority", "call_local", "reliable")
 func _cl_spit(id: int, origin: Vector3, vel: Vector3, damage: int, knockback: float, source: NodePath) -> void:
 	_next_id = maxi(_next_id, id + 1)
+	Sfx.play("spit", origin)
 	var m := MeshInstance3D.new()
 	var s := SphereMesh.new()
 	s.radius = 0.16
@@ -290,6 +292,9 @@ func _damage(target: Node3D, def: WeaponDef, shooter: Fuzzy, peer: int, dir: Vec
 
 
 func _explode(pos: Vector3, def: WeaponDef, shooter: Fuzzy, peer: int) -> void:
+	Sfx.play("boom", pos)
+	Fx.stars_local(self, pos, Color(1, 0.6, 0.2), 10)
+	Events.camera_shake.emit(0.3)
 	var hit: Array = []
 	for t in targets(get_tree(), shooter):
 		if aim_point(t).distance_to(pos) <= def.blast_radius + 0.4:

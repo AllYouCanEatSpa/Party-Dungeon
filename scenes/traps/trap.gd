@@ -97,6 +97,7 @@ func server_fire() -> bool:
 func _cl_fire() -> void:
 	_hit_this_activation.clear()
 	_set_phase(Phase.TELEGRAPH, def.telegraph_time)
+	Sfx.play("tele_" + def.id, global_position, 0.0)
 	_on_telegraph()
 	fired.emit()
 
@@ -114,6 +115,7 @@ func _physics_process(delta: float) -> void:
 	match phase:
 		Phase.TELEGRAPH:
 			_set_phase(Phase.ACTIVE, def.active_time)
+			Sfx.play("snap", global_position)
 			_on_active()
 		Phase.ACTIVE:
 			_set_phase(Phase.COOLDOWN, def.cooldown * BossPerks.trap_cooldown_mult(Game.boss_perk))

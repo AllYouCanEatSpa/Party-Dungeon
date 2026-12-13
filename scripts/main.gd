@@ -57,6 +57,8 @@ func _ready() -> void:
 	props = _add(world, Node3D.new(), "Props")
 	pickups = _add(world, Node3D.new(), "Pickups")
 	_add(world, Fx.new(), "Fx")
+	_add(self, Music.new(), "Music")
+	get_window().theme = UiTheme.make()
 	_add(world, Pings.new(), "Pings")
 	_add(world, Projectiles.new(), "Projectiles")
 	boss_abilities = BossAbilities.new()

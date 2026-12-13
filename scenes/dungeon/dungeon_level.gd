@@ -84,6 +84,7 @@ func build() -> void:
 			add_child(gate)
 	theme = DungeonTheme.for_seed(seed)
 	DungeonTheme.apply(self, theme)
+	DungeonTheme.add_props(self, rooms, theme, seed)
 	_bake_navigation()
 	built.emit(layout)
 
