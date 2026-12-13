@@ -12,6 +12,7 @@ var _counted: Dictionary = {}
 
 
 func _build() -> void:
+	# a round iron drain with bars
 	_grate = MeshInstance3D.new()
 	var g := CylinderMesh.new()
 	g.top_radius = 0.45
@@ -19,21 +20,26 @@ func _build() -> void:
 	g.height = 0.05
 	_grate.mesh = g
 	_grate.position.y = 0.03
-	_grate.material_override = GrayBox.material(Color(0.25, 0.28, 0.25))
+	_grate.material_override = Art.paint(Color(0.03, 0.06, 0.03), 1.0)
 	add_child(_grate)
+	var iron := Art.paint(Art.DARK_IRON, 0.45, 0.8)
+	Art.torus(_grate, 0.4, 0.5, Vector3(0, 0.02, 0), iron)
+	for k in 5:
+		var x := (k - 2) * 0.17
+		Art.box(_grate, Vector3(0.05, 0.04, sqrt(maxf(0.2 - x * x, 0.01)) * 2.0), Vector3(x, 0.03, 0), iron)
 	_puddle = MeshInstance3D.new()
 	var c := CylinderMesh.new()
 	c.top_radius = RADIUS
 	c.bottom_radius = RADIUS
 	c.height = 0.04
+	c.radial_segments = 32
 	_puddle.mesh = c
 	_puddle.position.y = 0.04
-	_mat = StandardMaterial3D.new()
-	_mat.albedo_color = Color(0.45, 0.9, 0.25, 0.8)
-	_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_mat.emission_enabled = true
-	_mat.emission = Color(0.15, 0.4, 0.05)
-	_puddle.material_override = _mat
+	var slime := ShaderMaterial.new()
+	slime.shader = load("res://shaders/slime.gdshader")
+	slime.set_shader_parameter(&"noise_tex", Art.texture("noise.png"))
+	_puddle.material_override = slime
+	_puddle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_puddle.visible = false
 	add_child(_puddle)
 

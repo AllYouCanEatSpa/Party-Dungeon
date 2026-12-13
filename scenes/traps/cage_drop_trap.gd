@@ -51,22 +51,24 @@ func _build() -> void:
 		body.add_child(cs)
 		_bars.append(cs)
 		var along_x: bool = (side[1] as Vector3).x > 1.0
+		var iron := Art.paint(Art.IRON, 0.4, 0.85)
 		for k in 5:
-			var bar := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = Vector3(0.07, HEIGHT, 0.07)
-			bar.mesh = bm
-			bar.material_override = GrayBox.material(Color(0.35, 0.35, 0.38))
 			var t := -HALF + k * HALF / 2.0
-			bar.position = side[0] + Vector3(t if along_x else 0.0, HEIGHT / 2, 0.0 if along_x else t)
-			_cage.add_child(bar)
+			Art.cyl(_cage, 0.045, 0.045, HEIGHT, side[0] + Vector3(t if along_x else 0.0, HEIGHT / 2, 0.0 if along_x else t), iron, Vector3.ZERO, 8)
+		# rails along the bottom and middle
+		for y in [0.06, HEIGHT * 0.55]:
+			Art.box(_cage, Vector3(HALF * 2 + 0.1, 0.09, 0.09) if along_x else Vector3(0.09, 0.09, HALF * 2 + 0.1), side[0] + Vector3.UP * y, iron)
 	var roof := MeshInstance3D.new()
 	var rm := BoxMesh.new()
 	rm.size = Vector3(HALF * 2, 0.08, HALF * 2)
 	roof.mesh = rm
 	roof.position.y = HEIGHT
-	roof.material_override = GrayBox.material(Color(0.3, 0.3, 0.32))
+	roof.material_override = Art.mat(&"metal", Art.DARK_IRON, false)
 	_cage.add_child(roof)
+	Art.torus(_cage, 0.07, 0.12, Vector3(0, HEIGHT + 0.14, 0), Art.paint(Art.IRON, 0.4, 0.85))
+	var chain := Props.chain(1.6)
+	chain.position = Vector3(0, HEIGHT + 1.8, -0.04)
+	_cage.add_child(chain)
 
 
 func _telegraph_tick(p: float) -> void:

@@ -22,6 +22,10 @@ func _ready() -> void:
 func _run() -> void:
 	for i in LaunchArgs.get_int("shot-wait", 90):
 		await get_tree().process_frame
+	if LaunchArgs.has("gallery"):
+		_gallery(LaunchArgs.get_str("gallery"))
+		for i in 20:
+			await get_tree().process_frame
 	_cam = Camera3D.new()
 	_cam.fov = 65.0
 	add_child(_cam)
@@ -53,6 +57,10 @@ func _apply(v: String) -> bool:
 		if f == null:
 			return false
 		base = f.global_position
+		target = base + Vector3.UP * 0.6
+		v = v.substr(2)
+	elif v.begins_with("g:"):
+		base = GALLERY_AT
 		target = base + Vector3.UP * 0.6
 		v = v.substr(2)
 	elif v.begins_with("n:"):
@@ -91,6 +99,91 @@ func _apply(v: String) -> bool:
 	_cam.look_at(target, Vector3.UP)
 	_cam.current = true
 	return true
+
+
+const GALLERY_AT := Vector3(0, 0.02, 60)
+
+
+## Lines up game objects on a stone stage far from the level, for art review.
+## kinds (comma separated): props, traps, monsters, weapons, eggs
+func _gallery(kinds: String) -> void:
+	var stage := Node3D.new()
+	stage.name = "Gallery"
+	stage.position = GALLERY_AT
+	main.world.add_child(stage)
+	GrayBox.box(stage, "Floor", Vector3(40, 0.5, 14), Vector3(0, -0.27, 0), GrayBox.FLOOR)
+	GrayBox.box(stage, "Wall", Vector3(40, 4, 0.5), Vector3(0, 2, -4), GrayBox.WALL)
+	Art.flicker_light(stage, Vector3(0, 3, 2), Color(1, 0.8, 0.6), 2.0, 14.0)
+	var items: Array[Node3D] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for kind in kinds.split(","):
+		match kind:
+			"eggs":
+				for d in Tuning.egg_defs:
+					var e := Egg.new()
+					e.def = d
+					e.freeze = true
+					e.set_physics_process(false)
+					items.append(e)
+			"monsters":
+				for d in Tuning.monster_defs:
+					var m := Monster.new()
+					m.def = d
+					m.set_physics_process(false)
+					items.append(m)
+			"shop":
+				var b := ShopBeast.new()
+				b.set_physics_process(false)
+				items.append(b)
+			"weapons":
+				for d in Tuning.weapon_defs:
+					var holder := Node3D.new()
+					var w := WeaponVisual.build(d)
+					w.position.y = 0.8
+					holder.add_child(w)
+					items.append(holder)
+			"traps":
+				for d in Tuning.trap_defs:
+					var t := Trap.create(d)
+					t.set_physics_process(false)
+					items.append(t)
+			"props":
+				var chest := WeaponChest.new()
+				items.append(chest)
+				var crate := Crate.new()
+				crate.freeze = true
+				crate.set_physics_process(false)
+				crate.position.y = 0.3
+				items.append(crate)
+				for data in [{"kind": "coin"}, {"kind": "orb"}, {"kind": "gizmo", "gizmo": "lantern"}, {"kind": "gizmo", "gizmo": "cork"}, {"kind": "gizmo", "gizmo": "brolly"}, {"kind": "gizmo", "gizmo": "pogo"}, {"kind": "gizmo", "gizmo": "hush_hat"}, {"kind": "gizmo", "gizmo": "smoke_puff"}]:
+					data["pos"] = Vector3.ZERO
+					var p := Pickup.from_data(data, "P")
+					p.set_meta("gallery", true)
+					items.append(p)
+				for prop: Node3D in [Props.brazier(), Props.crystals(rng), Props.mushrooms(rng), Props.bones(rng), Props.rubble(rng), Props.gold_pile(rng), Props.barrel(), Props.campfire()]:
+					items.append(prop)
+				var tw := Node3D.new()
+				var torch := Props.torch()
+				torch.position = Vector3(0, 2, -3.7)
+				tw.add_child(torch)
+				var flag := Props.banner(Color(0.6, 0.1, 0.2))
+				flag.position = Vector3(1.2, 3.2, -3.7)
+				tw.add_child(flag)
+				items.append(tw)
+	var spacing := LaunchArgs.get_str("gallery-gap", "2.6").to_float()
+	var x := -(items.size() - 1) * spacing / 2.0
+	for it in items:
+		stage.add_child(it)
+		it.position += Vector3(x, 0, 0)
+		if it is Monster or it is ShopBeast or it is Egg:
+			it.rotation.y = PI  # face the camera (+Z)
+			it.set_physics_process(false)
+		if it is Pickup:
+			it.set_process(false)
+			it.visible = true
+			it.position.y += 0.5
+		x += spacing
 
 
 func _vec(s: String) -> Vector3:

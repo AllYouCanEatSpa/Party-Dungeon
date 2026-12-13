@@ -87,6 +87,7 @@ func build() -> void:
 		theme = DungeonTheme.by_id(LaunchArgs.get_str("theme"))
 	DungeonTheme.apply(self, theme)
 	DungeonTheme.add_props(self, rooms, theme, seed)
+	RoomDressing.dress(self, rooms, theme, seed)
 	_bake_navigation()
 	built.emit(layout)
 
@@ -230,38 +231,30 @@ func set_start_barriers(on: bool) -> void:
 		var dir := RoomDef.dir_vector(pr.door_dir_world(d))
 		var b := RoomKit.seal(self, pr.door_world(d) - dir * 0.8, pr.door_dir_world(d))
 		b.name = "StartBarrier%d" % d
-		(b.get_child(1) as MeshInstance3D).material_override = GrayBox.material(Color(0.9, 0.8, 0.3, 1.0))
+		# a shimmering ward instead of a wall, so it reads as "not yet"
+		(b.get_child(1) as MeshInstance3D).material_override = Art.glow(Color(1.0, 0.8, 0.3), 1.2, 0.45)
 		_barriers.append(b)
 
 
-## Rugs and pennants in the Boss's fur color in every room.
+## Rugs and banners in the Boss's fur color in every room.
 func apply_boss_decor(color: Color) -> void:
 	if _decor:
 		_decor.queue_free()
 	_decor = Node3D.new()
 	_decor.name = "BossDecor"
 	add_child(_decor)
-	var rug_mat := StandardMaterial3D.new()
-	rug_mat.albedo_color = color.darkened(0.15)
-	var flag_mat := StandardMaterial3D.new()
-	flag_mat.albedo_color = color
-	flag_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for r in rooms:
-		var rug := MeshInstance3D.new()
-		var pm := PlaneMesh.new()
-		pm.size = Vector2(minf(r.size.x * 0.35, 3.0), minf(r.size.z * 0.35, 4.0))
-		rug.mesh = pm
-		rug.material_override = rug_mat
-		rug.position = Vector3(0, 0.015, 0)
 		var holder := Node3D.new()
 		holder.transform = r.global_transform
 		_decor.add_child(holder)
-		holder.add_child(rug)
-		for corner in [Vector3(-1, 0, -1), Vector3(1, 0, -1)]:
-			var flag := MeshInstance3D.new()
-			var q := QuadMesh.new()
-			q.size = Vector2(0.7, 1.2)
-			flag.mesh = q
-			flag.material_override = flag_mat
-			flag.position = Vector3(corner.x * (r.size.x / 2 - 0.6), 2.8, corner.z * (r.size.z / 2 - 0.3))
+		if r.room_id != "throne_room" and r.room_id != "start" and r.room_id != "campfire" and not r.has_node("Puzzle"):
+			var rug := Props.rug(color.darkened(0.1), Vector2(minf(r.size.x * 0.35, 3.0), minf(r.size.z * 0.35, 4.0)), color.lightened(0.5))
+			holder.add_child(rug)
+		for side in [0, 1]:
+			var spot: Variant = DungeonTheme._wall_spot(r, r.size, side, RandomNumberGenerator.new())
+			if spot == null:
+				continue
+			var flag := Props.banner(color, 0.75, 1.4, color.lightened(0.6))
+			flag.position = spot.pos + Vector3.UP * 3.5
+			flag.rotation.y = spot.yaw
 			holder.add_child(flag)

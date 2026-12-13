@@ -40,36 +40,30 @@ func _ready() -> void:
 	var c := CollisionShape3D.new()
 	c.shape = s
 	add_child(c)
+	# a proper egg shape (fat bottom, narrow top), glossy, with painted spots
 	_shell = MeshInstance3D.new()
-	var m := SphereMesh.new()
-	m.radius = def.size * 0.5
-	m.height = def.size * 1.3
-	_shell.mesh = m
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = def.color
-	mat.emission_enabled = true
-	mat.emission = Color.BLACK
+	var r := def.size * 0.5
+	_shell.mesh = Art.lathe_mesh(PackedVector2Array([
+		Vector2(0.0, -r * 1.05), Vector2(r * 0.55, -r * 0.92), Vector2(r * 0.9, -r * 0.55), Vector2(r, -r * 0.1),
+		Vector2(r * 0.92, r * 0.35), Vector2(r * 0.7, r * 0.8), Vector2(r * 0.38, r * 1.15), Vector2(0.0, r * 1.3)]), 20)
+	var mat := Art.live_paint(def.color, 0.3)
 	_shell.material_override = mat
 	add_child(_shell)
-	for k in 3:
-		var spot := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = def.size * 0.12
-		sm.height = def.size * 0.08
-		spot.mesh = sm
-		spot.material_override = GrayBox.material(def.spot_color)
-		var a := TAU * k / 3.0
-		spot.position = Vector3(cos(a), 0.2 * k - 0.1, sin(a)) * def.size * 0.47
-		spot.look_at_from_position(spot.position, spot.position * 2.0, Vector3.UP)
-		_shell.add_child(spot)
+	var spot_mat := Art.paint(def.spot_color, 0.3)
+	for k in 7:
+		var a := TAU * k / 7.0 * 2.4
+		var y := -0.6 + 1.5 * (k / 6.0)
+		var ring := r * sqrt(maxf(1.0 - pow((y - 0.1) / 1.25, 2.0), 0.05)) * 0.97
+		var spot := Art.ball(_shell, r * (0.16 + 0.08 * (k % 3)), Vector3(cos(a) * ring, y * r, sin(a) * ring), spot_mat, Vector3(1, 1, 0.3))
+		spot.look_at_from_position(spot.position, spot.position * 2.0 + Vector3(0, 0.001, 0), Vector3.UP)
 	_cork_mesh = MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = def.size * 0.22
 	cm.bottom_radius = def.size * 0.18
 	cm.height = def.size * 0.3
 	_cork_mesh.mesh = cm
-	_cork_mesh.material_override = GrayBox.material(Color(0.7, 0.5, 0.3))
-	_cork_mesh.position.y = def.size * 0.65
+	_cork_mesh.material_override = Art.mat(&"bark", Color(1.0, 0.85, 0.65), false, "-", 0.3)
+	_cork_mesh.position.y = def.size * 0.72
 	_cork_mesh.visible = false
 	add_child(_cork_mesh)
 	net_pos = position

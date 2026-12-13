@@ -11,30 +11,32 @@ var _arrows: Node3D
 
 
 func _build() -> void:
-	_slit_mat = StandardMaterial3D.new()
-	_slit_mat.albedo_color = Color(0.15, 0.12, 0.1)
-	_slit_mat.emission_enabled = true
-	_slit_mat.emission = Color.BLACK
+	# a carved stone plaque bolted to the wall, with three dark slits
+	Art.box(self, Vector3(1.7, 0.8, 0.1), Vector3(0, 0.0, -0.03), Art.mat(&"stone_floor", Color(0.75, 0.72, 0.8), false, "-", 2.0))
+	var iron := Art.mat(&"metal", Art.DARK_IRON, false)
+	for y in [-0.42, 0.42]:
+		Art.box(self, Vector3(1.8, 0.08, 0.14), Vector3(0, y, -0.03), iron)
+	for x in [-0.86, 0.86]:
+		Art.box(self, Vector3(0.08, 0.92, 0.14), Vector3(x, 0, -0.03), iron)
+	_slit_mat = Art.live_paint(Color(0.05, 0.04, 0.05), 1.0)
 	for k in 3:
 		var s := MeshInstance3D.new()
 		var b := BoxMesh.new()
-		b.size = Vector3(0.12, 0.35, 0.06)
+		b.size = Vector3(0.12, 0.4, 0.06)
 		s.mesh = b
 		s.material_override = _slit_mat
-		s.position = Vector3((k - 1) * 0.5, 0.0, -0.02)
+		s.position = Vector3((k - 1) * 0.5, 0.0, -0.07)
 		add_child(s)
 		_slits.append(s)
 	_arrows = Node3D.new()
 	_arrows.visible = false
 	add_child(_arrows)
+	var shaft := Art.mat(&"wood", Color(1, 0.9, 0.75), false, "-", 0.5)
 	for k in 3:
-		var a := MeshInstance3D.new()
-		var am := BoxMesh.new()
-		am.size = Vector3(0.05, 0.05, 0.7)
-		a.mesh = am
-		a.material_override = GrayBox.material(Color(0.6, 0.45, 0.25))
-		a.position = Vector3((k - 1) * 0.5, 0.0, -0.4)
-		_arrows.add_child(a)
+		var a := Art.cyl(_arrows, 0.022, 0.022, 0.7, Vector3((k - 1) * 0.5, 0.0, -0.4), shaft, Vector3(PI / 2, 0, 0), 6)
+		Art.cyl(a, 0.0, 0.06, 0.16, Vector3(0, -0.42, 0), Art.shiny(Art.STEEL), Vector3(PI, 0, 0), 6)
+		for f in 2:
+			Art.box(a, Vector3(0.12, 0.16, 0.008), Vector3(0, 0.3, 0), Art.paint(Color(0.9, 0.25, 0.25)), Vector3(0, f * PI / 2, 0))
 
 
 func pick_size() -> Vector3:

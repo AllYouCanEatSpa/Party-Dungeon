@@ -21,7 +21,7 @@ const THEMES := [
 		"glow": Color(0.45, 0.8, 1.0),
 		"look": {
 			"sky_top": Color(0.02, 0.05, 0.12), "sky_horizon": Color(0.14, 0.24, 0.36), "ground": Color(0.03, 0.05, 0.08),
-			"ambient": Color(0.68, 0.74, 0.86), "ambient_energy": 0.55, "sun": Color(0.86, 0.92, 1.0), "sun_energy": 0.75,
+			"ambient": Color(0.74, 0.77, 0.84), "ambient_energy": 0.55, "sun": Color(0.9, 0.94, 1.0), "sun_energy": 0.75,
 			"sun_angle": Vector3(-62, 35, 0), "fog": Color(0.3, 0.42, 0.55), "fog_density": 0.016,
 		},
 	},
@@ -59,93 +59,81 @@ static func apply(root: Node, theme: Dictionary) -> void:
 	GrayBox.apply_look(root, theme.get("look", GrayBox.NIGHT))
 
 
-## Decorative dressing per theme along room walls: torches (Keep), icicles (Frost),
-## glowing mushrooms (Mushroom Hollow). No collision, so gameplay is untouched.
+## Decorative dressing per theme along room walls: warm torches everywhere, plus
+## crystals and icicles (Frost) or glowing mushrooms (Mushroom Hollow), and a few
+## bones and rubble. No collision, so gameplay is untouched.
 static func add_props(level: Node3D, rooms: Array, theme: Dictionary, seed_value: int) -> Node3D:
 	var holder := Node3D.new()
 	holder.name = "ThemeProps"
 	level.add_child(holder)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("props:%d" % seed_value)
-	var glow := StandardMaterial3D.new()
-	glow.emission_enabled = true
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	match str(theme.id):
-		"frost":
-			glow.albedo_color = Color(0.75, 0.9, 1.0, 0.85)
-			glow.emission = Color(0.4, 0.6, 0.9)
-			glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		"mushroom":
-			glow.albedo_color = Color(0.95, 0.5, 0.9)
-			glow.emission = Color(0.9, 0.35, 0.8)
-		_:
-			glow.albedo_color = Color(1.0, 0.65, 0.25)
-			glow.emission = Color(1.0, 0.55, 0.15) * 1.5
+	var id := str(theme.id)
+	var glow: Color = theme.get("glow", Color(1.0, 0.6, 0.22))
 	for r: Node3D in rooms:
 		var size: Vector3 = r.get("size")
-		var n := 2 + rng.randi() % 3
-		for k in n:
-			# a spot along one of the four walls, away from the middle where doors sit
-			var side := rng.randi() % 4
-			var along := rng.randf_range(0.15, 0.35) * (1.0 if rng.randf() < 0.5 else -1.0)
-			var local := Vector3.ZERO
-			match side:
-				0: local = Vector3(along * size.x, 0, -size.z / 2 + 0.35)
-				1: local = Vector3(along * size.x, 0, size.z / 2 - 0.35)
-				2: local = Vector3(-size.x / 2 + 0.35, 0, along * size.z)
-				3: local = Vector3(size.x / 2 - 0.35, 0, along * size.z)
-			var prop := _prop(str(theme.id), glow, rng)
+		var area := size.x * size.z
+		# torches: spread over the walls, never over a doorway
+		var torches := clampi(int(area / 45.0) + 1, 1, 4)
+		var first := rng.randi() % 4
+		for k in torches:
+			var spot: Variant = _wall_spot(r, size, (first + k) % 4, rng)
+			if spot == null:
+				continue
+			var t := Props.torch()
+			holder.add_child(t)
+			t.global_transform = r.global_transform * Transform3D(Basis(Vector3.UP, spot.yaw), spot.pos + Vector3.UP * 2.0)
+		# theme pieces on the floor against the walls
+		var extras := 0 if id == "keep" else clampi(int(area / 50.0) + 1, 1, 4)
+		for k in extras:
+			var spot: Variant = _wall_spot(r, size, rng.randi() % 4, rng)
+			if spot == null:
+				continue
+			var prop: Node3D = Props.crystals(rng, glow, k < 2) if id == "frost" else Props.mushrooms(rng, glow, k < 2)
 			holder.add_child(prop)
-			prop.global_transform = r.global_transform * Transform3D(Basis.IDENTITY, local)
+			var inward := Basis(Vector3.UP, spot.yaw) * Vector3(0, 0, 0.35)
+			prop.global_transform = r.global_transform * Transform3D(Basis.IDENTITY, spot.pos + inward)
+			if id == "frost" and rng.randf() < 0.7:
+				var ice := Props.icicle(rng, glow)
+				holder.add_child(ice)
+				ice.global_transform = r.global_transform * Transform3D(Basis(Vector3.UP, spot.yaw), spot.pos + Vector3.UP * 4.0 + inward * 0.2)
+		# clutter: bones and fallen stones tucked against the walls
+		for k in 1 + rng.randi() % 2:
+			var spot: Variant = _wall_spot(r, size, rng.randi() % 4, rng)
+			if spot == null:
+				continue
+			var junk: Node3D = Props.bones(rng) if rng.randf() < 0.4 else Props.rubble(rng)
+			holder.add_child(junk)
+			junk.global_transform = r.global_transform * Transform3D(Basis(Vector3.UP, spot.yaw + rng.randf_range(-0.4, 0.4)), spot.pos + Basis(Vector3.UP, spot.yaw) * Vector3(0, 0, 0.3))
 	return holder
 
 
-static func _prop(id: String, glow: StandardMaterial3D, rng: RandomNumberGenerator) -> Node3D:
-	var root := Node3D.new()
-	match id:
-		"frost":
-			var ice := MeshInstance3D.new()
-			var cone := CylinderMesh.new()
-			cone.top_radius = 0.18
-			cone.bottom_radius = 0.0
-			cone.height = rng.randf_range(0.6, 1.2)
-			ice.mesh = cone
-			ice.material_override = glow
-			ice.position.y = 3.6 - cone.height / 2
-			root.add_child(ice)
-		"mushroom":
-			var stem := MeshInstance3D.new()
-			var sm := CylinderMesh.new()
-			sm.top_radius = 0.07
-			sm.bottom_radius = 0.1
-			sm.height = 0.4
-			stem.mesh = sm
-			stem.material_override = GrayBox.material(Color(0.9, 0.85, 0.75))
-			stem.position.y = 0.2
-			root.add_child(stem)
-			var cap := MeshInstance3D.new()
-			var cm := SphereMesh.new()
-			cm.radius = rng.randf_range(0.2, 0.32)
-			cm.height = cm.radius
-			cm.is_hemisphere = true
-			cap.mesh = cm
-			cap.material_override = glow
-			cap.position.y = 0.4
-			root.add_child(cap)
-		_:
-			var stick := MeshInstance3D.new()
-			var st := BoxMesh.new()
-			st.size = Vector3(0.08, 0.5, 0.08)
-			stick.mesh = st
-			stick.material_override = GrayBox.material(Color(0.35, 0.25, 0.18))
-			stick.position.y = 1.8
-			root.add_child(stick)
-			var flame := MeshInstance3D.new()
-			var fm := SphereMesh.new()
-			fm.radius = 0.1
-			fm.height = 0.26
-			flame.mesh = fm
-			flame.material_override = glow
-			flame.position.y = 2.12
-			root.add_child(flame)
-	return root
+## A point on the inside face of one wall (0 N, 1 S, 2 W, 3 E), in room space, clear of
+## doors: {pos, yaw} where yaw turns +Z to face into the room. Null if none is free.
+static func _wall_spot(room: Node3D, size: Vector3, side: int, rng: RandomNumberGenerator) -> Variant:
+	var doors: Array = room.call("doors") if room.has_method("doors") else []
+	var face := RoomKit.WALL_T
+	for attempt in 8:
+		var local := Vector3.ZERO
+		var yaw := 0.0
+		var t := rng.randf_range(-0.42, 0.42)
+		match side:
+			0:
+				local = Vector3(t * size.x, 0, -size.z / 2 + face)
+				yaw = 0.0
+			1:
+				local = Vector3(t * size.x, 0, size.z / 2 - face)
+				yaw = PI
+			2:
+				local = Vector3(-size.x / 2 + face, 0, t * size.z)
+				yaw = PI / 2
+			_:
+				local = Vector3(size.x / 2 - face, 0, t * size.z)
+				yaw = -PI / 2
+		var ok := true
+		for d in doors:
+			if (d as Node3D).position.distance_to(local) < 2.3:
+				ok = false
+		if ok:
+			return {"pos": local, "yaw": yaw}
+	return null

@@ -18,12 +18,15 @@ func _build() -> void:
 	m.size = Vector3(HALF * 2, 0.08, HALF * 2)
 	mi.mesh = m
 	mi.position.x = HALF
-	_mat = StandardMaterial3D.new()
-	_mat.albedo_color = Color(0.45, 0.32, 0.2)
-	_mat.emission_enabled = true
-	_mat.emission = Color.BLACK
+	_mat = Art.live(&"wood", Color(0.8, 0.68, 0.6))
 	mi.material_override = _mat
 	_hatch.add_child(mi)
+	# iron straps, hinges and a ring to pull
+	var iron := Art.paint(Art.DARK_IRON, 0.45, 0.8)
+	for z in [-0.7, 0.7]:
+		Art.box(mi, Vector3(HALF * 2, 0.03, 0.16), Vector3(0, 0.05, z), iron)
+		Art.cyl(mi, 0.07, 0.07, 0.3, Vector3(-HALF, 0.04, z), iron, Vector3(PI / 2, 0, 0), 8)
+	Art.torus(mi, 0.08, 0.13, Vector3(HALF - 0.35, 0.06, 0), iron)
 
 
 func _telegraph_tick(p: float) -> void:

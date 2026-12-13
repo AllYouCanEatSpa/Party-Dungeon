@@ -82,6 +82,23 @@ static func mat(kind: StringName, tint: Color = Color.WHITE, world: bool = true,
 	return m
 
 
+## A private copy of a textured material with emission switched on, for things that
+## flash or glow while they animate (trap telegraphs, hurt flashes).
+static func live(kind: StringName, tint: Color = Color.WHITE, world: bool = false) -> StandardMaterial3D:
+	var m := mat(kind, tint, world).duplicate() as StandardMaterial3D
+	m.emission_enabled = true
+	m.emission = Color.BLACK
+	return m
+
+
+## Same for plain paint.
+static func live_paint(color: Color, rough: float = 0.55, metallic: float = 0.0) -> StandardMaterial3D:
+	var m := paint(color, rough, metallic).duplicate() as StandardMaterial3D
+	m.emission_enabled = true
+	m.emission = Color.BLACK
+	return m
+
+
 ## Smooth, slightly glossy colour for characters and small props (the "vinyl toy" look).
 static func paint(color: Color, rough: float = 0.55, metallic: float = 0.0) -> StandardMaterial3D:
 	var key := [&"paint", color, rough, metallic]
@@ -120,6 +137,28 @@ static func glow(color: Color, energy: float = 2.0, alpha: float = 1.0) -> Stand
 	if alpha < 0.999:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_cache[key] = m
+	return m
+
+
+## Shaded and softly self-lit: things that glow but should still show their shape
+## (mushroom caps, crystals, gems).
+static func lit(color: Color, energy: float = 0.8, rough: float = 0.3, alpha: float = 1.0) -> StandardMaterial3D:
+	var key := [&"lit", color, energy, rough, alpha]
+	if _cache.has(key):
+		return _cache[key]
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(color.r, color.g, color.b, alpha)
+	m.roughness = rough
+	m.metallic_specular = 0.6
+	m.emission_enabled = true
+	m.emission = color
+	m.emission_energy_multiplier = energy
+	m.rim_enabled = true
+	m.rim = 0.5
+	m.rim_tint = 0.3
+	if alpha < 0.999:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_cache[key] = m
 	return m
 
@@ -226,12 +265,13 @@ static func lathe_mesh(profile: PackedVector2Array, sides: int = 20) -> ArrayMes
 		for s in sides:
 			var a := i * (sides + 1) + s
 			var b := a + sides + 1
+			# clockwise as seen from outside (Godot's front face)
 			st.add_index(a)
-			st.add_index(b)
-			st.add_index(a + 1)
 			st.add_index(a + 1)
 			st.add_index(b)
+			st.add_index(a + 1)
 			st.add_index(b + 1)
+			st.add_index(b)
 	st.generate_normals()
 	st.generate_tangents()
 	return st.commit()
