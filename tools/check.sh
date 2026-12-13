@@ -9,7 +9,7 @@ echo "== import"
 "$GODOT" --headless --path . --import >/dev/null 2>&1 || true
 
 echo "== tests"
-"$GODOT" --headless --path . res://tests/test_runner.tscn
+"$GODOT" --headless --fixed-fps 60 --path . res://tests/test_runner.tscn
 
 echo "== smoke: main scene"
 out=$("$GODOT" --headless --path . --quit-after 180 2>&1 || true)
