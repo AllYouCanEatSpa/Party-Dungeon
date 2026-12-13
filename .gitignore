@@ -1,0 +1,21 @@
+# Godot 4
+.godot/
+/android/
+*.translation
+
+# Exports
+/build/
+/exports/
+*.pck
+*.exe
+*.x86_64
+
+# Local runtime output
+/logs/
+match_logs/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
