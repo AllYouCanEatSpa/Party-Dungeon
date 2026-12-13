@@ -13,6 +13,35 @@ enum CrownMode { ROTATE, RANDOM, VOLUNTEER, UNDERDOG }
 @export var last_known_fade_time: float = 6.0
 @export var noise_reveal_time: float = 0.8
 @export var gaze_sync_interval: float = 0.2
+@export_group("Run")
+## Seconds a revive takes is FuzzyStats.revive_time; this is how close the helper must be
+@export var revive_range: float = 1.8
+## Hearts a revived Hero gets back
+@export var revive_hearts: int = 1
+## Hearts a ghost gets when the Campfire brings it back
+@export var campfire_hearts: int = 2
+@export var gate_push_time: float = 3.0
+@export var gate_push_range: float = 2.2
+@export var gate_heroes_needed: int = 2
+@export var ping_time: float = 4.0
+@export_group("Ghosts")
+## Energy orbs only ghosts can see, scattered per main-path room at the start of the Run
+@export var ghost_orbs_per_room: int = 3
+## Energy one orb gives
+@export var ghost_orb_energy: int = 1
+## Energy a healing spell costs (heals one heart on a living Hero)
+@export var ghost_heal_cost: int = 2
+@export var ghost_heal_range: float = 4.0
+@export var ghost_heal_cooldown: float = 1.0
+@export var ghost_energy_max: int = 10
+@export_group("Throne")
+@export var boss_form_scale: float = 1.6
+@export var boss_bonk_damage: int = 1
+@export var boss_hurt_invuln: float = 0.35
+@export_group("Results")
+@export var results_time: float = 25.0
+@export var win_party_points: int = 3
+@export var award_party_points: int = 1
 @export_group("Boss")
 @export var boss_emote_time: float = 2.0
 @export var overseer_pan_speed: float = 22.0

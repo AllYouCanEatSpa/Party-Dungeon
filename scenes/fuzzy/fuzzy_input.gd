@@ -9,6 +9,9 @@ var sprint := false
 var jump := false
 var bonk := false
 var grab := false
+var grab_held := false  ## held down: reviving a downed teammate
+var use_gizmo := false
+var ping := false
 
 
 func consume_jump() -> bool:
@@ -27,3 +30,15 @@ func consume_grab() -> bool:
 	var g := grab
 	grab = false
 	return g
+
+
+func consume_gizmo() -> bool:
+	var g := use_gizmo
+	use_gizmo = false
+	return g
+
+
+func consume_ping() -> bool:
+	var p := ping
+	ping = false
+	return p

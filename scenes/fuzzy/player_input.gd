@@ -22,5 +22,10 @@ func _physics_process(_delta: float) -> void:
 		i.bonk = true
 	if Input.is_action_just_pressed("grab") and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
 		i.grab = true
+	i.grab_held = Input.is_action_pressed("grab")
+	if Input.is_action_just_pressed("use_gizmo"):
+		i.use_gizmo = true
+	if Input.is_action_just_pressed("ping"):
+		i.ping = true
 	if camera:
 		i.aim_yaw = camera.yaw

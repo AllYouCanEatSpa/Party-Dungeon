@@ -26,6 +26,8 @@ const SYNC_INTERVAL := 0.05  ## 20 Hz movement sync
 ## Peer that controls this Fuzzy. Its node name is str(owner_peer) in multiplayer.
 @export var owner_peer: int = 1
 @export var display_name: String = ""
+## The Boss in the Throne Room: bigger, crowned, lots of hearts, Bonk only.
+@export var is_boss_form := false
 
 var stats: FuzzyStats
 var input := FuzzyInput.new()
@@ -34,6 +36,8 @@ var state: State = State.NORMAL:
 		if v != state:
 			var old := state
 			state = v
+			if v == State.GHOST or old == State.GHOST:
+				_apply_ghost_look(v == State.GHOST)
 			state_changed.emit(old, v)
 var hearts: int = 3:
 	set(v):
@@ -53,6 +57,16 @@ var weapon_id := "":
 		_refresh_weapon_visual()
 var weapon_uses := 0
 var _weapon_mesh: Node3D
+## Owner -> everyone: holding grab (reviving)
+var wants_revive := false
+## Host-owned Gizmo
+var gizmo_id := ""
+var gizmo_uses := 0
+## Host-owned: ghosts collect energy from orbs and spend it on healing spells
+var ghost_energy := 0
+var _heal_cd := 0.0
+## Host: what last hurt this Fuzzy (for the match log)
+var last_damage_cause := ""
 var stamina: float = 0.0
 var exhausted := false
 var held: Node3D = null
@@ -84,6 +98,15 @@ var _pupil_velocity: Array[Vector3] = []
 func _ready() -> void:
 	if stats == null:
 		stats = Tuning.fuzzy
+	if is_boss_form:
+		stats = stats.duplicate()
+		stats.hearts = Tuning.scaling.pick(Tuning.scaling.boss_health, Game.hero_ids().size())
+		stats.hurt_invuln_time = Game.rules.boss_hurt_invuln
+		stats.tumble_threshold = 999.0
+		stats.height *= Game.rules.boss_form_scale
+		stats.radius *= Game.rules.boss_form_scale
+		stats.bonk_reach *= Game.rules.boss_form_scale
+		stats.bonk_radius *= Game.rules.boss_form_scale
 	hearts = stats.hearts
 	stamina = stats.stamina_max
 	floor_snap_length = 0.3
@@ -100,7 +123,7 @@ func _build_sync() -> void:
 	for prop in [":net_pos", ":net_rot_y", ":net_vel"]:
 		mc.add_property(NodePath(prop))
 		mc.property_set_replication_mode(NodePath(prop), SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
-	for prop in [":state", ":carrier_peer"]:
+	for prop in [":state", ":carrier_peer", ":wants_revive"]:
 		mc.add_property(NodePath(prop))
 		mc.property_set_replication_mode(NodePath(prop), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	move_sync = MultiplayerSynchronizer.new()
@@ -112,7 +135,7 @@ func _build_sync() -> void:
 	add_child(move_sync)
 
 	var sc := SceneReplicationConfig.new()
-	for prop in [":hearts", ":weapon_id", ":weapon_uses"]:
+	for prop in [":hearts", ":weapon_id", ":weapon_uses", ":gizmo_id", ":gizmo_uses", ":ghost_energy"]:
 		sc.add_property(NodePath(prop))
 		sc.property_set_replication_mode(NodePath(prop), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	status_sync = MultiplayerSynchronizer.new()
@@ -136,11 +159,17 @@ func carrier_node() -> Fuzzy:
 
 func _physics_process(delta: float) -> void:
 	if is_multiplayer_authority():
+		wants_revive = input.grab_held and held == null and state == State.NORMAL
+		if input.consume_ping():
+			Pings.ping(get_tree(), global_position + forward() * 2.5, owner_peer)
 		simulate(delta)
 		net_pos = global_position
 		net_rot_y = rotation.y
 		net_vel = velocity
 	else:
+		# the host decides damage for every Fuzzy, so it runs the hurt timer for all
+		_invuln = maxf(_invuln - delta, 0.0)
+		_heal_cd = maxf(_heal_cd - delta, 0.0)
 		_follow_network(delta)
 
 
@@ -200,12 +229,18 @@ func simulate(delta: float) -> void:
 			return
 		State.GHOST:
 			_locomotion(delta, stats.walk_speed)
+			# ghosts can't use items: Bonk casts a healing spell instead
+			if input.consume_bonk():
+				Net.send(1, self, &"_srv_ghost_heal", [])
+			input.consume_grab()
+			input.consume_gizmo()
 	move_and_slide()
 	_update_held()
 
 
 func _tick_timers(delta: float) -> void:
 	_invuln = maxf(_invuln - delta, 0.0)
+	_heal_cd = maxf(_heal_cd - delta, 0.0)
 	_bonk_cd = maxf(_bonk_cd - delta, 0.0)
 	_tumble_t -= delta
 	_getup_t -= delta
@@ -279,7 +314,11 @@ func _handle_actions() -> void:
 			throw_held()
 		elif _bonk_cd <= 0.0:
 			bonk()
+	if input.consume_gizmo() and gizmo_id != "":
+		Net.send(1, self, &"_srv_use_gizmo", [])
 	if input.consume_grab():
+		if is_boss_form:
+			return
 		if held:
 			drop_held()
 		elif try_grab() == null:
@@ -333,7 +372,14 @@ func _srv_bonk(target_path: NodePath, impulse: Vector3) -> void:
 	var w := weapon()
 	impulse = impulse.limit_length((w.knockback if w else stats.bonk_knockback) * 2.0)
 	if target is Fuzzy:
-		(target as Fuzzy).apply_knockback(impulse)
+		var tf := target as Fuzzy
+		if tf.is_boss_form:
+			tf.take_damage(w.damage if w else 1, impulse * 0.2, "hero:%d" % owner_peer)
+			Events.boss_hit.emit(owner_peer, w.damage if w else 1)
+		elif is_boss_form:
+			tf.take_damage(Game.rules.boss_bonk_damage, impulse * 1.5, "boss")
+		else:
+			tf.apply_knockback(impulse)
 	elif target.is_in_group(BONK_GROUP) and target.has_method("on_bonked"):
 		target.on_bonked(self, impulse, w.damage if w else 1)
 		if w:
@@ -540,7 +586,7 @@ func equip_weapon(id: String) -> void:
 	if not multiplayer.is_server():
 		return
 	var def := Tuning.weapon_def(id)
-	if def == null:
+	if def == null or state == State.GHOST:
 		return
 	weapon_id = id
 	weapon_uses = def.durability
@@ -630,8 +676,9 @@ func _own_knockback(impulse: Vector3, force_tumble: bool = false) -> void:
 		_enter_tumble()
 
 
-## Host only: lose hearts and get knocked back. At 0 hearts the Fuzzy goes down.
-func take_damage(amount: int, impulse: Vector3 = Vector3.ZERO) -> void:
+## Host only: lose hearts and get knocked back. At 0 hearts the Fuzzy goes down
+## (the Boss form doesn't go down: the match ends).
+func take_damage(amount: int, impulse: Vector3 = Vector3.ZERO, cause: String = "") -> void:
 	if not multiplayer.is_server() or state == State.GHOST:
 		return
 	if _invuln > 0.0 or state == State.DOWNED:
@@ -639,9 +686,11 @@ func take_damage(amount: int, impulse: Vector3 = Vector3.ZERO) -> void:
 		return
 	set_hearts(hearts - amount)
 	_invuln = stats.hurt_invuln_time
+	last_damage_cause = cause
 	hurt.emit(amount)
 	apply_knockback(impulse)
-	if hearts <= 0:
+	if hearts <= 0 and not is_boss_form:
+		Events.hero_downed.emit(self, cause)
 		Net.send(owner_peer, self, &"_own_go_downed", [])
 
 
@@ -677,6 +726,123 @@ func _own_revived() -> void:
 		return
 	_invuln = stats.hurt_invuln_time
 	_set_state(State.NORMAL)
+
+
+## Host only: bleed-out finished. Ghosts lose their items.
+func make_ghost() -> void:
+	if multiplayer.is_server():
+		set_hearts(0)
+		weapon_id = ""
+		weapon_uses = 0
+		gizmo_id = ""
+		gizmo_uses = 0
+		ghost_energy = 0
+		Net.send(owner_peer, self, &"_own_ghost", [])
+
+
+## Host: a ghost touched an energy orb.
+func add_ghost_energy(amount: int) -> void:
+	if multiplayer.is_server():
+		ghost_energy = clampi(ghost_energy + amount, 0, Game.rules.ghost_energy_max)
+
+
+## The living Hero a ghost's healing spell would land on: the closest one in range
+## that is missing hearts, preferring whoever is in front.
+func heal_target() -> Fuzzy:
+	var best: Fuzzy = null
+	var best_score := INF
+	for n in get_tree().get_nodes_in_group(GROUP):
+		var f := n as Fuzzy
+		if f == self or f.is_boss_form or f.owner_peer == Game.boss_id or f.state == State.GHOST or f.state == State.DOWNED:
+			continue
+		if f.hearts >= f.stats.hearts:
+			continue
+		var to := f.global_position - global_position
+		var d := to.length()
+		if d > Game.rules.ghost_heal_range:
+			continue
+		var score := d - forward().dot(to.normalized())
+		if score < best_score:
+			best_score = score
+			best = f
+	return best
+
+
+@rpc("any_peer", "reliable")
+func _srv_ghost_heal() -> void:
+	if not multiplayer.is_server() or not _sender_owns_me() or state != State.GHOST:
+		return
+	if _heal_cd > 0.0 or ghost_energy < Game.rules.ghost_heal_cost:
+		return
+	var t := heal_target()
+	if t == null:
+		return
+	ghost_energy -= Game.rules.ghost_heal_cost
+	_heal_cd = Game.rules.ghost_heal_cooldown
+	t.set_hearts(t.hearts + 1)
+	Events.ghost_healed.emit(self, t)
+	Fx.puff(get_tree(), t.global_position + Vector3.UP, Color(0.6, 1, 0.8))
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _own_ghost() -> void:
+	if multiplayer.get_remote_sender_id() not in [0, 1]:
+		return
+	drop_held()
+	carrier_peer = 0
+	_set_state(State.GHOST)
+
+
+func _apply_ghost_look(on: bool) -> void:
+	if _body_mat == null:
+		return
+	_body_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if on else BaseMaterial3D.TRANSPARENCY_DISABLED
+	_body_mat.albedo_color = Color(fur_color, 0.35) if on else fur_color
+	# ghosts drift through teammates and monsters but still walk on floors
+	collision_layer = 0 if on else 1
+	if _weapon_mesh:
+		_weapon_mesh.visible = not on
+
+
+# --- Gizmos -------------------------------------------------------------------------
+
+## Host: give this Fuzzy a Gizmo from the rack.
+func equip_gizmo(id: String) -> void:
+	var def := Tuning.gizmo_def(id)
+	if multiplayer.is_server() and def and state != State.GHOST:
+		gizmo_id = id
+		gizmo_uses = def.uses
+
+
+@rpc("any_peer", "reliable")
+func _srv_use_gizmo() -> void:
+	if not multiplayer.is_server() or not _sender_owns_me() or gizmo_uses <= 0:
+		return
+	if state != State.NORMAL:
+		return
+	var def := Tuning.gizmo_def(gizmo_id)
+	if def == null:
+		return
+	var used := false
+	match def.effect:
+		GizmoDef.Effect.CORK:
+			var best: Egg = null
+			var best_d := def.radius
+			for e in get_tree().get_nodes_in_group(&"eggs"):
+				var d := (e as Node3D).global_position.distance_to(global_position + forward() * 0.8)
+				if d < best_d:
+					best_d = d
+					best = e
+			if best:
+				best.cork(def.duration)
+				used = true
+		GizmoDef.Effect.LANTERN:
+			Pings.lantern(get_tree(), global_position, def.radius, def.duration)
+			used = true
+	if used:
+		gizmo_uses -= 1
+		if gizmo_uses <= 0:
+			gizmo_id = ""
 
 
 func is_invulnerable() -> bool:
@@ -729,6 +895,17 @@ func _build_body() -> void:
 
 	for side in [-1.0, 1.0]:
 		_add_googly_eye(Vector3(side * stats.radius * 0.42, stats.height * 0.22, -stats.radius * 0.88))
+
+	if is_boss_form:
+		var crown := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.3
+		cm.bottom_radius = 0.24
+		cm.height = 0.25
+		crown.mesh = cm
+		crown.material_override = GrayBox.material(Color(1, 0.82, 0.2))
+		crown.position.y = stats.height * 0.5 + 0.12
+		visual.add_child(crown)
 
 	name_tag = Label3D.new()
 	name_tag.name = "NameTag"
@@ -859,3 +1036,4 @@ func _own_debug(cmd: String, arg: Variant) -> void:
 				print("NETSMOKE debug bonk by %s at %s hits %s" % [name, global_position, hits])
 		"heal":
 			pass
+

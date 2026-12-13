@@ -13,6 +13,7 @@ var layout: DungeonLayout
 var rooms: Array[DungeonRoom] = []
 var chests: Array[WeaponChest] = []
 var traps: Array[Trap] = []
+var gate: ThroneGate
 var _barriers: Array[Node] = []
 var _decor: Node3D
 var nav_region: NavigationRegion3D
@@ -68,6 +69,13 @@ func build() -> void:
 		trap.transform = pr.xform() * local
 		add_child(trap)
 		traps.append(trap)
+	for r in rooms:
+		if r.room_id == "throne_gate":
+			gate = ThroneGate.new()
+			gate.name = "ThroneGate"
+			gate.width = r.size.x - 1.0
+			gate.transform = r.global_transform
+			add_child(gate)
 	_bake_navigation()
 	built.emit(layout)
 
@@ -117,6 +125,29 @@ func spawn_point(i: int) -> Vector3:
 	if spawns and spawns.get_child_count() > 0:
 		return (spawns.get_child(i % spawns.get_child_count()) as Node3D).global_position
 	return start.global_position + Vector3(0, 0.3, 0)
+
+
+func campfire_room() -> DungeonRoom:
+	for r in main_path_rooms():
+		if r.room_id == "campfire":
+			return r
+	return null
+
+
+## Furthest main path index any of these positions has reached.
+func furthest_room(positions: Array) -> int:
+	var best := 0
+	for p in positions:
+		var r := room_at(p)
+		if r:
+			best = maxi(best, r.main_path_index)
+	return best
+
+
+func throne_seat() -> Vector3:
+	var t := throne_room()
+	var m := t.get_node_or_null("Throne") as Node3D if t else null
+	return m.global_position + t.global_transform.basis.z * 2.0 if m else throne_position()
 
 
 func throne_position() -> Vector3:

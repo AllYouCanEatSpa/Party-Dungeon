@@ -268,6 +268,7 @@ Sizes are rough side-project effort: **S** a weekend or two, **M** a few weeks, 
 
 - Boss Prep phase: 30 s, opening eggs, starting Gizmo rack (Cork and Lantern only for now)
 - Downed → revive → bleed-out → ghost; ghost pings
+- Ghosts can't use items. They collect energy orbs only ghosts can see and spend the energy on small healing spells (+1 heart on a living Hero) (v0.3)
 - Campfire that revives ghosts
 - Doom Clock with the collapse ending
 - Throne Gate (2-Hero push)

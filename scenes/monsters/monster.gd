@@ -114,7 +114,7 @@ func _physics_process(delta: float) -> void:
 				if _target_ok(def.give_up_range) and _flat_dist(target.global_position) <= def.attack_range * 1.35:
 					var dir := (target.global_position - global_position)
 					dir.y = 0
-					target.take_damage(def.damage, dir.normalized() * def.knockback + Vector3.UP * def.lift)
+					target.take_damage(def.damage, dir.normalized() * def.knockback + Vector3.UP * def.lift, def.id)
 				_cooldown = def.attack_cooldown
 				state = State.CHASE
 		State.STAGGER:

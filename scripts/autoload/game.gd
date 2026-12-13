@@ -10,6 +10,8 @@ signal state_entered(state_name: StringName, data: Dictionary)
 signal crowning_started(boss_id: int, roulette: Array)
 signal boss_took_over(boss_id: int)
 signal run_started
+signal throne_started
+signal match_ended(result: Dictionary)
 signal layout_desync(peer_id: int, seed: int, host_hash: int, peer_hash: int)
 
 const STATE_SCRIPTS := {
@@ -18,6 +20,8 @@ const STATE_SCRIPTS := {
 	&"CROWNING": preload("res://scripts/states/crowning_state.gd"),
 	&"BOSS_PREP": preload("res://scripts/states/boss_prep_state.gd"),
 	&"RUN": preload("res://scripts/states/run_state.gd"),
+	&"THRONE": preload("res://scripts/states/throne_state.gd"),
+	&"RESULTS": preload("res://scripts/states/results_state.gd"),
 }
 const MATCH_STATES := [&"CROWNING", &"BOSS_PREP", &"RUN", &"THRONE", &"RESULTS"]
 
@@ -29,6 +33,11 @@ var session_seed := 0
 var boss_id := 0
 var crown_history: Array = []
 var party_points: Dictionary = {}
+## Seconds left on the Doom Clock (RUN and THRONE). Every peer counts it down locally
+## from the value the host sends with each transition.
+var doom_left := 0.0
+## The last match result (RESULTS): winner, reason, awards, points
+var last_result: Dictionary = {}
 var volunteers: Dictionary = {}
 ## Host: a peer that launched with --boss (testing) is crowned next match
 var forced_boss_peer := 0
@@ -36,6 +45,32 @@ var forced_boss_peer := 0
 var layout_hash := 0
 var peer_layout_hashes: Dictionary = {}
 var _rng := RandomNumberGenerator.new()
+var _doom_override := -1
+
+
+## Doom Clock length for this many Heroes (ScalingTable), or the --doom override.
+func doom_seconds() -> float:
+	if _doom_override > 0:
+		return float(_doom_override)
+	return float(Tuning.scaling.pick(Tuning.scaling.doom_clock_seconds, hero_ids().size()))
+
+
+## Host: the match is over. winner is "heroes" or "boss".
+func end_match(winner: String, reason: String) -> void:
+	if not multiplayer.is_server() or state == &"RESULTS":
+		return
+	var stats := MatchStats.find(get_tree())
+	var awards: Array = stats.awards() if stats else []
+	var points := party_points.duplicate()
+	var winners: Array = [boss_id] if winner == "boss" else hero_ids()
+	for id in winners:
+		points[id] = points.get(id, 0) + rules.win_party_points
+	for a in awards:
+		points[a.peer] = points.get(a.peer, 0) + rules.award_party_points
+	var summary := stats.summary(winner, reason) if stats else {}
+	if stats:
+		stats.write_log(summary)
+	transition(&"RESULTS", {"winner": winner, "reason": reason, "awards": awards, "points": points, "summary": summary})
 
 
 func _ready() -> void:
@@ -44,6 +79,9 @@ func _ready() -> void:
 		rules = rules.duplicate()
 		rules.crowning_time = 3.0
 		rules.boss_prep_time = 3.0
+		rules.results_time = 8.0
+	if LaunchArgs.has("doom"):
+		_doom_override = LaunchArgs.get_int("doom", 600)
 	state_node = _make_state(&"LOBBY")
 	Events.player_registered.connect(_on_player_registered)
 	Net.server_closed.connect(func(_r): _cl_transition(&"LOBBY", {}))
@@ -121,6 +159,8 @@ func start_match(seed: int = -1, forced_boss: int = 0) -> void:
 	var boss := forced_boss if Net.players.has(forced_boss) else CrownPicker.pick(rules.crown_mode, ids, crown_history, volunteers, party_points, _rng)
 	var roulette := CrownPicker.roulette(ids, boss, rules.roulette_spins, _rng)
 	crown_history.append(boss)
+	for id in coins.keys():
+		add_coins(id, -coins_of(id))  # coins don't carry between matches
 	transition(&"CROWNING", {"level": "dungeon", "seed": seed, "boss": boss, "roulette": roulette})
 
 
@@ -155,6 +195,10 @@ func _cl_transition(state_name: StringName, d: Dictionary) -> void:
 		peer_layout_hashes = {}
 	if d.has("boss"):
 		boss_id = d.boss
+	if d.has("doom"):
+		doom_left = d.doom
+	if d.has("points"):
+		party_points = d.points.duplicate()
 	state = state_name
 	state_node = _make_state(state_name)
 	state_node.data = d
@@ -172,7 +216,7 @@ func _make_state(state_name: StringName) -> MatchState:
 func _on_player_registered(id: int) -> void:
 	# Late joiner: bring them into the running session as it stands.
 	if multiplayer.is_server() and in_session() and id != 1:
-		_cl_transition.rpc_id(id, state, {"level": level, "seed": session_seed, "boss": boss_id})
+		_cl_transition.rpc_id(id, state, {"level": level, "seed": session_seed, "boss": boss_id, "doom": doom_left})
 
 
 # --- volunteering and cheats -------------------------------------------------------

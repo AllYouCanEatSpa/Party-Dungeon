@@ -15,7 +15,7 @@ func _ready() -> void:
 	if multiplayer.is_server():
 		_run_host.call_deferred()
 	else:
-		get_tree().create_timer(60.0).timeout.connect(func(): print("NETSMOKE client timeout"); get_tree().quit(2))
+		get_tree().create_timer(300.0 if LaunchArgs.get_str("scenario") == "full" else 60.0).timeout.connect(func(): print("NETSMOKE client timeout"); get_tree().quit(2))
 
 
 func _wait(sec: float) -> void:
@@ -38,6 +38,9 @@ func _run_host() -> void:
 		return
 	if LaunchArgs.get_str("scenario") == "eggs":
 		await _run_eggs(want)
+		return
+	if LaunchArgs.get_str("scenario") == "full":
+		await _run_full(want)
 		return
 	Game.start_session("playground", 1234)
 	await _wait(2.0)
@@ -349,6 +352,180 @@ func _cl_try_fire(path: NodePath) -> void:
 	var t := get_node_or_null(path) as Trap
 	if t:
 		t.request_fire()
+
+
+## full: a whole match across the network. Host is an idle Hero, P2 is the Boss
+## (bots), the other clients are Hero bots. Downed → revived by a teammate, ghost →
+## Campfire, the Throne Gate, the Throne Room, Results, then a rematch.
+func _run_full(want: int) -> void:
+	var deadline := Time.get_ticks_msec() + 10000
+	while Game.forced_boss_peer == 0 and Time.get_ticks_msec() < deadline:
+		await _wait(0.2)
+	Game.start_match(77)
+	if not await _wait_state(&"RUN", 20.0):
+		_finish(["never reached RUN (stuck in %s)" % Game.state])
+		return
+	await _wait(1.0)
+	var lvl: DungeonLevel = main.level
+	var heroes := RunRules.heroes(main)
+	print("NETSMOKE full: %d heroes, doom %.0f s" % [heroes.size(), Game.doom_left])
+	if heroes.size() != want - 1:
+		_failures.append("expected %d Heroes, got %d" % [want - 1, heroes.size()])
+	var gizmos := 0
+	for p in main.pickups.get_children():
+		if (p as Pickup).kind == "gizmo":
+			gizmos += 1
+	if gizmos != heroes.size():
+		_failures.append("gizmo rack has %d gizmos for %d heroes" % [gizmos, heroes.size()])
+	var me := main.players.get_node("1") as Fuzzy
+	var mate: Fuzzy = null
+	for f in heroes:
+		if f.owner_peer != 1:
+			mate = f
+			break
+	_stamp("downed")
+	# --- downed, revived by a bot teammate across the network
+	var start := lvl.start_room().global_position
+	me.debug_command("teleport", [start + Vector3(2, 0.3, 0), 0.0])
+	mate.debug_command("teleport", [start + Vector3(-1, 0.3, 0), 0.0])
+	await _wait(0.8)
+	me.take_damage(99, Vector3.ZERO, "netsmoke")
+	await _wait(0.3)
+	if me.state != Fuzzy.State.DOWNED:
+		_failures.append("host Hero didn't go down")
+	if not await _until(func(): return me.state == Fuzzy.State.NORMAL, 10.0):
+		_failures.append("bot teammate never revived the downed Hero")
+	else:
+		print("NETSMOKE revived by peer %d" % mate.owner_peer)
+	_stamp("ghost")
+	# --- ghost, then a living Hero at the Campfire brings it back
+	me.make_ghost()
+	await _wait(0.6)
+	var r := await _ask(mate.owner_peer)
+	if r.get("states", {}).get("1", -1) != Fuzzy.State.GHOST:
+		_failures.append("client doesn't see the ghost (%s)" % str(r.get("states")))
+	# the ghost heals a hurt teammate with orb energy
+	mate.take_damage(1, Vector3.ZERO, "netsmoke")
+	mate.debug_command("teleport", [me.global_position + me.forward() * 1.2, 0.0])
+	me.ghost_energy = Game.rules.ghost_heal_cost
+	await _wait(0.5)
+	var hurt := mate.hearts
+	me._srv_ghost_heal()
+	print("NETSMOKE ghost heal: %d -> %d" % [hurt, mate.hearts])
+	if mate.hearts != hurt + 1:
+		_failures.append("ghost healing spell didn't heal the teammate")
+	var fire := lvl.campfire_room()
+	mate.debug_command("teleport", [fire.global_position + Vector3(0, 0.3, 0), 0.0])
+	if not await _until(func(): return me.state == Fuzzy.State.NORMAL, 4.0):
+		_failures.append("Campfire didn't revive the ghost")
+	elif lvl.room_at(me.global_position) != fire:
+		_failures.append("ghost didn't come back at the Campfire")
+	_stamp("the Throne Gate")
+	# --- the Throne Gate: everyone pushes together
+	var gate := lvl.gate
+	# stand on the near side (away from the throne) so the bots walk into the gate
+	var side := -signf((gate.global_transform.affine_inverse() * lvl.throne_position()).z)
+	for f in heroes:
+		var k := heroes.find(f)
+		f.debug_command("teleport", [gate.global_transform * Vector3((k - 0.5) * 1.4, 0.3, 1.3 * side), 0.0])
+	if not await _until(func(): return gate.opened, Game.rules.gate_push_time + 8.0):
+		_failures.append("Throne Gate never opened (progress %.2f, pushers %d of %d)" % [gate.progress, gate.pushers, gate.needed])
+	print("NETSMOKE gate opened=%s progress %.2f pushers %d of %d" % [gate.opened, gate.progress, gate.pushers, gate.needed])
+	await _wait(0.5)
+	r = await _ask(mate.owner_peer)
+	if not r.get("gate_open", false):
+		_failures.append("client's gate still shut")
+	_stamp("into the Throne Room")
+	# --- into the Throne Room
+	me.debug_command("teleport", [lvl.throne_room().global_position + Vector3(0, 0.3, 3), 0.0])
+	if not await _wait_state(&"THRONE", 6.0):
+		_failures.append("walking into the throne room didn't start THRONE")
+		_finish(_failures)
+		return
+	await _wait(1.5)
+	var boss := RunRules.boss_form(main)
+	r = await _ask(Game.boss_id)
+	print("NETSMOKE throne: boss form %s, boss client sees %s" % [boss != null, str(r)])
+	if boss == null or boss.owner_peer != Game.boss_id:
+		_failures.append("no Boss form owned by the Boss")
+		_finish(_failures)
+		return
+	if not r.get("boss_form", false):
+		_failures.append("Boss client doesn't control the Boss form")
+	if not r.get("hero_cam", false):
+		_failures.append("Boss client isn't in third person")
+	while is_instance_valid(boss) and boss.hearts > 0 and Game.state == &"THRONE":
+		boss.take_damage(2, Vector3.ZERO, "hero:1")
+		await _wait(Game.rules.boss_hurt_invuln + 0.05)
+	if not await _wait_state(&"RESULTS", 3.0):
+		_failures.append("no RESULTS after the Boss hit 0 hearts (%s)" % Game.state)
+	r = await _ask(mate.owner_peer)
+	print("NETSMOKE results: %s; client says %s" % [str(Game.last_result.get("winner")), str(r.get("winner"))])
+	if r.get("winner", "") != "heroes":
+		_failures.append("client results don't say heroes won")
+	_stamp("rematch")
+	# --- rematch: everyone respawns cleanly
+	var mate_peer := mate.owner_peer
+	Game.start_match(78)
+	if not await _wait_state(&"RUN", 20.0):
+		_failures.append("rematch never reached RUN")
+	else:
+		await _wait(1.0)
+		r = await _ask(mate_peer)
+		var states: Dictionary = r.get("states", {})
+		print("NETSMOKE rematch: client sees %s" % str(states))
+		if states.size() != want - 1 or RunRules.boss_form(main) != null:
+			_failures.append("rematch: wrong Fuzzies (%s)" % str(states))
+	_finish(_failures)
+
+
+func _stamp(what: String) -> void:
+	print("NETSMOKE t=%.1f %s" % [Time.get_ticks_msec() / 1000.0, what])
+
+
+func _wait_state(st: StringName, timeout: float) -> bool:
+	return await _until(func(): return Game.state == st, timeout)
+
+
+func _until(cond: Callable, timeout: float) -> bool:
+	var deadline := Time.get_ticks_msec() + int(timeout * 1000)
+	while Time.get_ticks_msec() < deadline:
+		if cond.call():
+			return true
+		await _wait(0.1)
+	return cond.call()
+
+
+func _ask(peer: int) -> Dictionary:
+	_reports.erase(peer)
+	if peer == 1:
+		_cl_full_report()
+		return _reports.get(0, {})
+	_cl_full_report.rpc_id(peer)
+	await _until(func(): return _reports.has(peer), 3.0)
+	return _reports.get(peer, {})
+
+
+@rpc("authority", "reliable")
+func _cl_full_report() -> void:
+	var states := {}
+	var boss_form := false
+	for f in main.players.get_children():
+		states[str(f.name)] = (f as Fuzzy).state
+		if (f as Fuzzy).is_boss_form and (f as Fuzzy).owner_peer == multiplayer.get_unique_id():
+			boss_form = true
+	var lvl := main.level as DungeonLevel
+	var d := {
+		"states": states,
+		"boss_form": boss_form,
+		"hero_cam": main.hero_camera.camera != null and main.hero_camera.camera.current,
+		"gate_open": lvl != null and lvl.gate != null and lvl.gate.opened,
+		"winner": Game.last_result.get("winner", ""),
+	}
+	if multiplayer.is_server():
+		_reports[0] = d
+	else:
+		_srv_report_dict.rpc_id(1, d)
 
 
 @rpc("any_peer", "reliable")

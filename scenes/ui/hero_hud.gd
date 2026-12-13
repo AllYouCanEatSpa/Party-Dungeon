@@ -13,6 +13,12 @@ var _clock: Label
 var _emote_t := 0.0
 var _coins: Label
 var _weapon: Label
+var _gizmo: Label
+var _hint: Label
+var _boss_bar: ProgressBar
+var _boss_label: Label
+var _gate_t := 0.0
+var _gate_p := 0.0
 
 
 func _ready() -> void:
@@ -37,6 +43,25 @@ func _ready() -> void:
 	box.add_child(_coins)
 	_weapon = Label.new()
 	box.add_child(_weapon)
+	_gizmo = Label.new()
+	box.add_child(_gizmo)
+	# centre hint: downed / bleed-out / revive / ghost / gate
+	_hint = Label.new()
+	_hint.set_anchors_preset(Control.PRESET_CENTER)
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.add_theme_font_size_override("font_size", 24)
+	_hint.add_theme_constant_override("outline_size", 6)
+	add_child(_hint)
+	# Boss health (Throne Room)
+	_boss_label = Label.new()
+	_boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(_boss_label)
+	_boss_bar = ProgressBar.new()
+	_boss_bar.custom_minimum_size = Vector2(420, 18)
+	_boss_bar.show_percentage = false
+	_boss_bar.modulate = Color(1, 0.45, 0.4)
+	add_child(_boss_bar)
+	Events.gate_progress.connect(func(p): _gate_p = p; _gate_t = 0.5)
 
 	# Boss Portrait (top right)
 	_portrait = PanelContainer.new()
@@ -85,7 +110,17 @@ func _process(delta: float) -> void:
 		if _emote_t <= 0.0:
 			_portrait_face.text = ":)"
 	_clock.position.x = size.x / 2 - 60
-	_clock.text = "Released in %d" % ceili(Game.time_left()) if Game.state == &"BOSS_PREP" else ""
+	match Game.state:
+		&"BOSS_PREP":
+			_clock.text = "Released in %d" % ceili(Game.time_left())
+		&"RUN", &"THRONE":
+			var t := ceili(Game.doom_left)
+			_clock.text = "☠ %d:%02d" % [t / 60, t % 60]
+			_clock.modulate = Color(1, 0.4, 0.4) if t <= 60 else Color.WHITE
+		_:
+			_clock.text = ""
+	_update_boss_bar()
+	_gate_t -= delta
 	if fuzzy == null or not is_instance_valid(fuzzy):
 		return
 	_hearts.text = "♥".repeat(fuzzy.hearts) + "♡".repeat(fuzzy.stats.hearts - fuzzy.hearts)
@@ -96,3 +131,58 @@ func _process(delta: float) -> void:
 	_coins.text = "◎ %d coins" % Game.coins_of(fuzzy.owner_peer)
 	var w := fuzzy.weapon()
 	_weapon.text = "%s (%d)" % [w.display_name, fuzzy.weapon_uses] if w else "Bare paws"
+	var g := Tuning.gizmo_def(fuzzy.gizmo_id)
+	_gizmo.text = "[F] %s x%d" % [g.display_name, fuzzy.gizmo_uses] if g else ""
+	_update_hint()
+
+
+func _update_hint() -> void:
+	_hint.position = Vector2(size.x / 2 - 300, size.y * 0.62)
+	_hint.size.x = 600
+	var life := _hero_life()
+	var st: Array = life.status.get(fuzzy.owner_peer, []) if life else []
+	if fuzzy.state == Fuzzy.State.DOWNED:
+		if st.size() == 2:
+			_hint.text = "DOWN! Bleeding out in %d\nA friend can hold Grab next to you" % ceili(st[0])
+			if st[1] > 0.0:
+				_hint.text = "Being revived... %d%%" % roundi(st[1] * 100.0)
+		else:
+			_hint.text = "DOWN!"
+	elif fuzzy.state == Fuzzy.State.GHOST:
+		var cost := Game.rules.ghost_heal_cost
+		var t := fuzzy.heal_target()
+		_hint.text = "GHOST  ✦ %d energy\nGrab glowing orbs. %s\nThe Campfire brings you back." % [fuzzy.ghost_energy,
+			("[Bonk] Heal %s (+1 heart, %d energy)" % [t.display_name, cost]) if t and fuzzy.ghost_energy >= cost else "Heal a hurt teammate for %d energy." % cost]
+	elif _gate_t > 0.0 and _gate_p < 1.0:
+		_hint.text = "Push together! %d%%" % roundi(_gate_p * 100.0)
+	else:
+		_hint.text = _revive_prompt(life)
+
+
+func _revive_prompt(life: HeroLife) -> String:
+	if life == null:
+		return ""
+	for peer in life.status:
+		var f := fuzzy.get_parent().get_node_or_null(str(peer)) as Fuzzy
+		if f and f != fuzzy and f.global_position.distance_to(fuzzy.global_position) < Game.rules.revive_range + 1.0:
+			return "Hold Grab to revive %s" % f.display_name
+	return ""
+
+
+func _hero_life() -> HeroLife:
+	var main := GameMain.find(get_tree())
+	return main.hero_life if main else null
+
+
+func _update_boss_bar() -> void:
+	var main := GameMain.find(get_tree())
+	var boss: Fuzzy = RunRules.boss_form(main) if main and Game.state == &"THRONE" else null
+	_boss_bar.visible = boss != null
+	_boss_label.visible = boss != null
+	if boss:
+		_boss_bar.position = Vector2(size.x / 2 - 210, 64)
+		_boss_label.position = Vector2(size.x / 2 - 210, 84)
+		_boss_label.size.x = 420
+		_boss_bar.max_value = boss.stats.hearts
+		_boss_bar.value = boss.hearts
+		_boss_label.text = "KING %s" % boss.display_name.to_upper()

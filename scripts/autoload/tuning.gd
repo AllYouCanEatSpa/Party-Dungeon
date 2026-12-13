@@ -19,6 +19,7 @@ var monster_defs: Array[MonsterDef] = []
 var weapon_defs: Array[WeaponDef] = []
 var spawn_tables: Array[SpawnTable] = []
 var shop: ShopDef
+var gizmo_defs: Array[GizmoDef] = []
 
 
 func _ready() -> void:
@@ -44,6 +45,9 @@ func reload() -> void:
 	for r in load_dir("res://data/weapons"):
 		weapon_defs.append(r)
 	shop = _load_or_default("res://data/shop.tres", ShopDef) as ShopDef
+	gizmo_defs.clear()
+	for r in load_dir("res://data/gizmos"):
+		gizmo_defs.append(r)
 	spawn_tables.clear()
 	for r in load_dir("res://data/spawns"):
 		spawn_tables.append(r)
@@ -66,6 +70,10 @@ func monster_def(id: String) -> MonsterDef:
 
 func weapon_def(id: String) -> WeaponDef:
 	return _by_id(weapon_defs, id) as WeaponDef
+
+
+func gizmo_def(id: String) -> GizmoDef:
+	return _by_id(gizmo_defs, id) as GizmoDef
 
 
 func spawn_table(zone: int) -> SpawnTable:
