@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="TrapDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/trap_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "spike_floor"
+display_name = "Spike Floor"
+socket_kinds = PackedStringArray("floor")
+weight = 3.0
+script_path = "res://scenes/traps/spike_floor_trap.gd"
+telegraph_time = 0.9
+active_time = 0.7
+cooldown = 5.0
+damage = 1
+knockback = 2.0
+lift = 7.0
+sight_radius = 4.0
+icon_color = Color(0.95, 0.35, 0.3, 1)

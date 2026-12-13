@@ -12,6 +12,9 @@ var heroes := 4
 var layout: DungeonLayout
 var rooms: Array[DungeonRoom] = []
 var chests: Array[WeaponChest] = []
+var traps: Array[Trap] = []
+var _barriers: Array[Node] = []
+var _decor: Node3D
 var nav_region: NavigationRegion3D
 var geometry: Node3D
 
@@ -21,7 +24,7 @@ func _ready() -> void:
 
 
 func build() -> void:
-	var gen := DungeonGenerator.new(Tuning.room_defs, Tuning.scaling)
+	var gen := DungeonGenerator.new(Tuning.room_defs, Tuning.scaling, Tuning.trap_pool())
 	layout = gen.generate(seed, heroes)
 	if layout == null:
 		return
@@ -51,6 +54,20 @@ func build() -> void:
 		chest.transform = pr.xform() * Transform3D(Basis.IDENTITY, pr.def.chest_positions[c.point])
 		geometry.add_child(chest)
 		chests.append(chest)
+	for t in layout.traps:
+		var def := Tuning.trap_def(t.trap)
+		if def == null:
+			continue
+		var trap := Trap.create(def)
+		trap.name = "Trap_%d_%d" % [t.room, t.socket]
+		trap.room_index = t.room
+		trap.socket_index = t.socket
+		trap.level = self
+		var pr := layout.rooms[t.room]
+		var local := Transform3D(Basis(Vector3.UP, pr.def.socket_yaws[t.socket]), pr.def.socket_positions[t.socket])
+		trap.transform = pr.xform() * local
+		add_child(trap)
+		traps.append(trap)
 	_bake_navigation()
 	built.emit(layout)
 
@@ -114,3 +131,61 @@ func feature(room: DungeonRoom, node_name: String) -> Node3D:
 ## World transform of a trap socket.
 func socket_transform(room_index: int, socket_index: int) -> Transform3D:
 	return (rooms[room_index].trap_sockets()[socket_index] as Node3D).global_transform
+
+
+## Just inside the doorway a room was entered from (trapdoors spit Fuzzies out here).
+func entrance_point(room_index: int) -> Vector3:
+	var pr := layout.rooms[room_index]
+	for d in pr.used_doors:
+		if pr.used_doors[d] == pr.parent:
+			return pr.door_world(d) - RoomDef.dir_vector(pr.door_dir_world(d)) * 1.5 + Vector3.UP * 0.3
+	return rooms[room_index].global_position + Vector3.UP * 0.3
+
+
+## Block the Start room's exits during Boss Prep.
+func set_start_barriers(on: bool) -> void:
+	for b in _barriers:
+		b.queue_free()
+	_barriers.clear()
+	if not on:
+		return
+	var pr := layout.rooms[0]
+	for d in pr.used_doors:
+		var dir := RoomDef.dir_vector(pr.door_dir_world(d))
+		var b := RoomKit.seal(self, pr.door_world(d) - dir * 0.8, pr.door_dir_world(d))
+		b.name = "StartBarrier%d" % d
+		(b.get_child(1) as MeshInstance3D).material_override = GrayBox.material(Color(0.9, 0.8, 0.3, 1.0))
+		_barriers.append(b)
+
+
+## Rugs and pennants in the Boss's fur color in every room.
+func apply_boss_decor(color: Color) -> void:
+	if _decor:
+		_decor.queue_free()
+	_decor = Node3D.new()
+	_decor.name = "BossDecor"
+	add_child(_decor)
+	var rug_mat := StandardMaterial3D.new()
+	rug_mat.albedo_color = color.darkened(0.15)
+	var flag_mat := StandardMaterial3D.new()
+	flag_mat.albedo_color = color
+	flag_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for r in rooms:
+		var rug := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(minf(r.size.x * 0.35, 3.0), minf(r.size.z * 0.35, 4.0))
+		rug.mesh = pm
+		rug.material_override = rug_mat
+		rug.position = Vector3(0, 0.015, 0)
+		var holder := Node3D.new()
+		holder.transform = r.global_transform
+		_decor.add_child(holder)
+		holder.add_child(rug)
+		for corner in [Vector3(-1, 0, -1), Vector3(1, 0, -1)]:
+			var flag := MeshInstance3D.new()
+			var q := QuadMesh.new()
+			q.size = Vector2(0.7, 1.2)
+			flag.mesh = q
+			flag.material_override = flag_mat
+			flag.position = Vector3(corner.x * (r.size.x / 2 - 0.6), 2.8, corner.z * (r.size.z / 2 - 0.3))
+			holder.add_child(flag)

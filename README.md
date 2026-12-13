@@ -32,12 +32,29 @@ Every window can auto-join with a role using flags after `--`:
 | `--solo` | Skip the menu and open the playground alone |
 | `--bot` | A simple bot drives this window's Fuzzy |
 | `--seed=N` | Dungeon seed |
+| `--boss` | Crown this window's player in the next match (testing) |
+| `--autostart=N` | Host starts a match once N players are in and ready |
+| `--quick` | Short Crowning and Boss Prep, for testing |
 | `--level=dungeon` | With `--solo`, open a generated dungeon instead of the playground |
 | `--debug` | Show the debug overlay from the start (F3 toggles it) |
 
 In the editor use **Debug → Customize Run Instances**, set 3–6 instances, and give the first `--host --name=Host` and the rest `--join --autoready --name=P2` and so on.
 
 From a terminal, `tools/net_smoke.sh 6` starts 1 host and 5 clients headless, has one Fuzzy grab and throw another and bonk a third, then checks every client sees the same positions.
+
+## Playing a match
+
+Host, pick **Match** in the lobby, choose a crown mode (rotate, random, volunteers, underdog) and press Start. The crown roulette picks a Boss, who flies off and takes over the **Overseer** view while the Heroes wait in the Start room for Boss Prep.
+
+| Boss control | Key |
+|---|---|
+| Pan / fast pan | WASD / hold Shift, or middle-drag |
+| Zoom | Mouse wheel |
+| Whole dungeon | Tab |
+| Spring a trap | Left-click its icon |
+| React on every Hero's Boss Portrait | Z X C R G H |
+
+Heroes are only visible to the Boss near ready traps or while making noise (sprinting, jumping, bonking, throwing). Where the Boss is looking, Heroes see a ghostly eye.
 
 ## Checks
 
@@ -54,7 +71,7 @@ godot --headless --fixed-fps 60 --path . res://tests/test_runner.tscn -- --filte
 | Script | What it does |
 |---|---|
 | `tools/check.sh` | Local CI: import, tests, smoke-boot |
-| `tools/net_smoke.sh [N] [throw\|dungeon]` | N-instance headless network test on localhost (grab/throw/bonk, or dungeon layout hashes) |
+| `tools/net_smoke.sh [N] [throw\|dungeon]` | N-instance headless network test on localhost (grab/throw/bonk, dungeon layout hashes, or a full Phase 4 match round trip) |
 | `tools/build_room_kit.gd` | Rebuilds the gray-box room scenes and their `RoomDef`s from `RoomKit.SPECS` |
 | `tools/setup_input_map.gd` | Rewrites the input map in `project.godot` from one readable table |
 | `tools/generate_data.gd` | Writes default tuning `.tres` files into `data/` (never overwrites unless `--force`) |

@@ -33,6 +33,9 @@ func _run_host() -> void:
 	if LaunchArgs.get_str("scenario") == "dungeon":
 		await _run_dungeon(want)
 		return
+	if LaunchArgs.get_str("scenario") == "match":
+		await _run_match(want)
+		return
 	Game.start_session("playground", 1234)
 	await _wait(2.0)
 	var fz: Array = main.players.get_children()
@@ -113,6 +116,111 @@ func _run_dungeon(want: int) -> void:
 			if lvl.room_at((f as Node3D).global_position) != lvl.start_room():
 				_failures.append("seed %d: %s not in the Start room" % [seed, f.name])
 	_finish(_failures)
+
+
+## A full Phase 4 round trip: Crowning → Boss Prep → Run, Boss Sight, a Boss-fired
+## trap hurting a Hero on another machine, the Gaze reaching Heroes, and a Hero
+## being refused when they try to fire a trap.
+func _run_match(want: int) -> void:
+	var deadline := Time.get_ticks_msec() + 10000
+	while Game.forced_boss_peer == 0 and Time.get_ticks_msec() < deadline:
+		await _wait(0.2)
+	Game.start_match(99)
+	var boss := Game.boss_id
+	print("NETSMOKE boss is %d (forced %d)" % [boss, Game.forced_boss_peer])
+	if boss == 1 or boss != Game.forced_boss_peer:
+		_failures.append("expected the --boss client to be crowned")
+	deadline = Time.get_ticks_msec() + 20000
+	while Game.state != &"RUN" and Time.get_ticks_msec() < deadline:
+		await _wait(0.2)
+	if Game.state != &"RUN":
+		_finish(["never reached RUN (stuck in %s)" % Game.state])
+		return
+	await _wait(1.0)
+	if main.players.has_node(str(boss)):
+		_failures.append("Boss Fuzzy still in the dungeon")
+	var lvl: DungeonLevel = main.level
+	var spike: Trap = null
+	var other: Trap = null
+	for t in lvl.traps:
+		if t.def.id == "spike_floor" and spike == null:
+			spike = t
+		elif other == null:
+			other = t
+	var hero: Fuzzy = null
+	for f in main.players.get_children():
+		if (f as Fuzzy).owner_peer != 1:
+			hero = f
+			break
+	if spike == null or hero == null:
+		_finish(["no spike trap or no client hero"])
+		return
+	hero.teleport_to(spike.global_position + Vector3(0.2, 0.3, 0.2), 0.0)
+	await _wait(1.2)
+	_reports.clear()
+	_cl_boss_report.rpc_id(boss)
+	await _wait(0.6)
+	var sight: Array = _reports.get(boss, {}).get("sight", [])
+	print("NETSMOKE boss sees %s" % str(sight))
+	if not sight.has(hero.owner_peer):
+		_failures.append("Boss can't see the Hero standing on a ready trap")
+	var hearts_before := hero.hearts
+	_cl_boss_fire.rpc_id(boss, spike.get_path())
+	await _wait(spike.def.telegraph_time + spike.def.active_time + 0.6)
+	print("NETSMOKE hero hearts %d -> %d, trap phase %s" % [hearts_before, hero.hearts, Trap.Phase.keys()[spike.phase]])
+	if hero.hearts != hearts_before - 1:
+		_failures.append("Boss-fired spikes didn't cost the Hero a heart")
+	# Gaze: the Boss looks at the throne room; a Hero sees the eye there
+	_cl_boss_look.rpc_id(boss, lvl.throne_position())
+	await _wait(1.0)
+	_reports.clear()
+	_cl_gaze_report.rpc_id(hero.owner_peer)
+	await _wait(0.6)
+	var gaze_room: int = _reports.get(hero.owner_peer, {}).get("gaze_room", -2)
+	print("NETSMOKE hero sees the Gaze in room %d (throne %d)" % [gaze_room, lvl.layout.throne_index()])
+	if gaze_room != lvl.layout.throne_index():
+		_failures.append("Gaze didn't reach the Hero")
+	# A Hero can't fire traps
+	if other:
+		_cl_try_fire.rpc_id(hero.owner_peer, other.get_path())
+		await _wait(0.6)
+		if not other.is_ready():
+			_failures.append("a Hero managed to fire a trap")
+	_finish(_failures)
+
+
+@rpc("authority", "reliable")
+func _cl_boss_report() -> void:
+	_srv_report_dict.rpc_id(1, {"sight": main.boss_sight.visible_heroes.keys()})
+
+
+@rpc("authority", "reliable")
+func _cl_boss_fire(path: NodePath) -> void:
+	var t := get_node_or_null(path) as Trap
+	if t:
+		t.request_fire()
+
+
+@rpc("authority", "reliable")
+func _cl_boss_look(pos: Vector3) -> void:
+	main.overseer.focus = pos
+
+
+@rpc("authority", "reliable")
+func _cl_gaze_report() -> void:
+	_srv_report_dict.rpc_id(1, {"gaze_room": main.gaze.gaze_room_index()})
+
+
+@rpc("authority", "reliable")
+func _cl_try_fire(path: NodePath) -> void:
+	var t := get_node_or_null(path) as Trap
+	if t:
+		t.request_fire()
+
+
+@rpc("any_peer", "reliable")
+func _srv_report_dict(d: Dictionary) -> void:
+	_reports[multiplayer.get_remote_sender_id()] = d
 
 
 @rpc("authority", "reliable")

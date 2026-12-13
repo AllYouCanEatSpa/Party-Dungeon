@@ -5,7 +5,7 @@ const SEEDS := 500
 
 
 func _gen() -> DungeonGenerator:
-	return DungeonGenerator.new(DungeonGenerator.load_room_defs(), Tuning.scaling)
+	return DungeonGenerator.new(DungeonGenerator.load_room_defs(), Tuning.scaling, Tuning.trap_pool())
 
 
 func test_room_defs_sorted_and_complete() -> void:

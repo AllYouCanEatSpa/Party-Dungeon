@@ -26,6 +26,59 @@ func _defaults() -> Array:
 	var out: Array = []
 	out.append(["res://data/fuzzy_stats.tres", FuzzyStats.new()])
 	out.append(["res://data/scaling_table.tres", ScalingTable.new()])
+	out.append(["res://data/match_rules.tres", MatchRules.new()])
+	for t in _trap_defaults():
+		out.append(["res://data/traps/%s.tres" % t.id, t])
+	return out
+
+
+func _trap_defaults() -> Array:
+	var out: Array = []
+	var spike := TrapDef.new()
+	spike.id = "spike_floor"
+	spike.display_name = "Spike Floor"
+	spike.socket_kinds = ["floor"]
+	spike.weight = 3.0
+	spike.script_path = "res://scenes/traps/spike_floor_trap.gd"
+	spike.telegraph_time = 0.9
+	spike.active_time = 0.7
+	spike.cooldown = 5.0
+	spike.damage = 1
+	spike.knockback = 2.0
+	spike.lift = 7.0
+	spike.sight_radius = 4.0
+	spike.icon_color = Color(0.95, 0.35, 0.3)
+	out.append(spike)
+	var log := TrapDef.new()
+	log.id = "swinging_log"
+	log.display_name = "Swinging Log"
+	log.socket_kinds = ["swing"]
+	log.weight = 3.0
+	log.script_path = "res://scenes/traps/swinging_log_trap.gd"
+	log.telegraph_time = 1.0
+	log.active_time = 2.8
+	log.cooldown = 7.0
+	log.damage = 1
+	log.knockback = 13.0
+	log.lift = 6.0
+	log.sight_radius = 5.0
+	log.icon_color = Color(0.75, 0.5, 0.25)
+	out.append(log)
+	var door := TrapDef.new()
+	door.id = "trapdoor"
+	door.display_name = "Trapdoor"
+	door.socket_kinds = ["floor"]
+	door.weight = 1.5
+	door.script_path = "res://scenes/traps/trapdoor_trap.gd"
+	door.telegraph_time = 0.7
+	door.active_time = 1.2
+	door.cooldown = 9.0
+	door.damage = 1
+	door.knockback = 0.0
+	door.lift = 0.0
+	door.sight_radius = 3.5
+	door.icon_color = Color(0.5, 0.4, 0.9)
+	out.append(door)
 	return out
 
 
