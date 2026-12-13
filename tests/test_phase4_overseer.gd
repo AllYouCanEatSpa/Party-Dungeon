@@ -157,7 +157,8 @@ func test_level_spawns_traps_and_gaze_finds_room() -> void:
 	level.seed = 21
 	root.add_child(level)
 	await physics_frames(2)
-	check_eq(level.traps.size(), level.layout.traps.size(), "every assigned trap spawned")
+	check_eq(level.traps.size() - level.arena_traps.size(), level.layout.traps.size(), "every assigned trap spawned")
+	check_eq(level.arena_traps.size(), 7, "Throne Room arena traps on 7 of 8 sockets")
 	var g := Gaze.new()
 	g.level = level
 	root.add_child(g)

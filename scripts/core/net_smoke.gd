@@ -477,6 +477,16 @@ func _run_full(want: int) -> void:
 		_failures.append("Boss client doesn't control the Boss form")
 	if not r.get("hero_cam", false):
 		_failures.append("Boss client isn't in third person")
+	# the Boss's client stomps; the host hurts the Hero standing next to it
+	me.debug_command("teleport", [boss.global_position + Vector3(1.8, 0.3, 0), 0.0])
+	await _wait(0.6)
+	var me_hearts := me.hearts
+	_cl_boss_ability.rpc_id(Game.boss_id, BossAbilities.Ability.ROYAL_STOMP)
+	await _wait(Game.rules.stomp_windup + 0.6)
+	print("NETSMOKE stomp: host Hero hearts %d -> %d" % [me_hearts, me.hearts])
+	if me.hearts >= me_hearts and me.state == Fuzzy.State.NORMAL:
+		_failures.append("Royal Stomp from the Boss client didn't hurt the Hero")
+	me.revive(me.stats.hearts)
 	while is_instance_valid(boss) and boss.hearts > 0 and Game.state == &"THRONE":
 		boss.take_damage(2, Vector3.ZERO, "hero:1")
 		await _wait(Game.rules.boss_hurt_invuln + 0.05)
@@ -527,6 +537,11 @@ func _ask(peer: int) -> Dictionary:
 	_cl_full_report.rpc_id(peer)
 	await _until(func(): return _reports.has(peer), 3.0)
 	return _reports.get(peer, {})
+
+
+@rpc("authority", "reliable")
+func _cl_boss_ability(a: int) -> void:
+	main.boss_abilities.request(a)
 
 
 @rpc("authority", "reliable")

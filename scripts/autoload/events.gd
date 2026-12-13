@@ -26,4 +26,6 @@ signal lantern(pos: Vector3, radius: float, duration: float)
 signal gate_progress(progress: float)
 signal gate_opened
 signal ghost_healed(ghost: Node, target: Node)
+signal banner(text: String, color: Color, time: float)
+signal camera_shake(amount: float)
 @warning_ignore_restore("unused_signal")

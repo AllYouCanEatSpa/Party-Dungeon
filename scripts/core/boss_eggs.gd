@@ -78,7 +78,12 @@ func server_drop(sender: int, egg_id: String, pos: Vector3) -> String:
 	var def := Tuning.egg_def(egg_id)
 	if def == null or supply.get(egg_id, 0) <= 0:
 		return "none left"
-	if not in_egg_zone(pos):
+	if Game.state == &"THRONE":
+		# saved eggs come out in the Throne Room
+		var lvl := main.level as DungeonLevel if main else null
+		if lvl == null or lvl.room_at(pos) != lvl.throne_room():
+			return "not in the throne room"
+	elif not in_egg_zone(pos):
 		return "not an egg zone"
 	var heroes: Array = []
 	for n in get_tree().get_nodes_in_group(Fuzzy.GROUP):

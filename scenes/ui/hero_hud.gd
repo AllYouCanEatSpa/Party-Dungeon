@@ -18,6 +18,8 @@ var _hint: Label
 var _boss_bar: ProgressBar
 var _boss_label: Label
 var _gate_t := 0.0
+var _boss_keys: Label
+var _decree: Label
 var _gate_p := 0.0
 
 
@@ -61,6 +63,15 @@ func _ready() -> void:
 	_boss_bar.show_percentage = false
 	_boss_bar.modulate = Color(1, 0.45, 0.4)
 	add_child(_boss_bar)
+	_boss_keys = Label.new()
+	_boss_keys.add_theme_font_size_override("font_size", 18)
+	box.add_child(_boss_keys)
+	_decree = Label.new()
+	_decree.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_decree.add_theme_font_size_override("font_size", 26)
+	_decree.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
+	_decree.add_theme_constant_override("outline_size", 8)
+	add_child(_decree)
 	Events.gate_progress.connect(func(p): _gate_p = p; _gate_t = 0.5)
 
 	# Boss Portrait (top right)
@@ -134,6 +145,30 @@ func _process(delta: float) -> void:
 	var g := Tuning.gizmo_def(fuzzy.gizmo_id)
 	_gizmo.text = "[F] %s x%d" % [g.display_name, fuzzy.gizmo_uses] if g else ""
 	_update_hint()
+	_update_throne()
+
+
+func _update_throne() -> void:
+	var main := GameMain.find(get_tree())
+	var ab: BossAbilities = main.boss_abilities if main else null
+	_decree.position = Vector2(size.x / 2 - 300, 110)
+	_decree.size.x = 600
+	_decree.text = ""
+	_boss_keys.text = ""
+	if ab == null or Game.state != &"THRONE":
+		return
+	if ab.decree >= 0:
+		_decree.text = "DECREE: %s  %d" % [BossAbilities.DECREE_TEXT.get(ab.decree, ""), ceili(ab.decree_left)]
+	if fuzzy.is_boss_form:
+		var parts: Array = []
+		for a in [[BossAbilities.Ability.CROWN_TOSS, "[RMB] Crown Toss"], [BossAbilities.Ability.ROYAL_STOMP, "[F] Royal Stomp"], [BossAbilities.Ability.DECREE, "[Q] Decree"]]:
+			var left := ab.ready_in(a[0])
+			parts.append("%s %s" % [a[1], "READY" if left <= 0.0 else "%ds" % ceili(left)])
+		var eggs: Array = []
+		var ids: Array = main.boss_eggs.ids()
+		for i in ids.size():
+			eggs.append("[%d] %s x%d" % [i + 1, Tuning.egg_def(ids[i]).display_name, main.boss_eggs.supply.get(ids[i], 0)])
+		_boss_keys.text = "\n".join(parts) + "\n" + "  ".join(eggs) + "\n[Hold Tab] arena traps" + ("\nTANTRUM!" if ab.tantrum else "")
 
 
 func _update_hint() -> void:

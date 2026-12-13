@@ -15,6 +15,9 @@ var yaw := 0.0
 var pitch := deg_to_rad(-18)
 var spring: SpringArm3D
 var camera: Camera3D
+## While true the mouse doesn't turn the camera (the Boss's radial trap menu uses it)
+var frozen := false
+var _shake := 0.0
 
 
 func _ready() -> void:
@@ -33,6 +36,11 @@ func _ready() -> void:
 	spring.add_child(camera)
 	camera.current = true
 	set_target(target)
+	Events.camera_shake.connect(shake)
+
+
+func shake(amount: float) -> void:
+	_shake = maxf(_shake, amount)
 
 
 func set_target(t: Node3D) -> void:
@@ -45,7 +53,7 @@ func set_target(t: Node3D) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED and not frozen:
 		yaw -= event.relative.x * mouse_sensitivity
 		pitch = clampf(pitch - event.relative.y * mouse_sensitivity, min_pitch, max_pitch)
 	elif event is InputEventMouseButton and event.pressed and Input.get_mouse_mode() != Input.MOUSE_MODE_CAPTURED:
@@ -63,3 +71,7 @@ func _process(delta: float) -> void:
 		var goal := target.global_position + Vector3.UP * height_offset
 		global_position = global_position.lerp(goal, 1.0 - exp(-follow_sharpness * delta))
 	rotation = Vector3(pitch, yaw, 0)
+	_shake = maxf(_shake - delta * 1.5, 0.0)
+	if camera:
+		camera.h_offset = randf_range(-1, 1) * _shake * 0.3
+		camera.v_offset = randf_range(-1, 1) * _shake * 0.3
