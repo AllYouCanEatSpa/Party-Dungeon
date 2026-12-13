@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Multi-process network test on localhost: 1 host + (N-1) clients, all headless.
-# Usage: tools/net_smoke.sh [players=6] [scenario=throw|dungeon|match] [path-to-godot]
+# Usage: tools/net_smoke.sh [players=6] [scenario=throw|dungeon|match|eggs] [path-to-godot]
 set -uo pipefail
 N="${1:-6}"
 SCEN="${2:-throw}"
@@ -13,7 +13,7 @@ HOST=$!
 sleep 1
 for i in $(seq 2 "$N"); do
   EXTRA=""
-  if [ "$SCEN" = "match" ] && [ "$i" = "2" ]; then EXTRA="--boss"; fi
+  if { [ "$SCEN" = "match" ] || [ "$SCEN" = "eggs" ]; } && [ "$i" = "2" ]; then EXTRA="--boss"; fi
   "$GODOT" --headless --path . -- --join=127.0.0.1 --port=$PORT --name=P$i --autoready --quick --scenario=$SCEN $EXTRA >"$LOG/p$i.log" 2>&1 &
 done
 wait $HOST

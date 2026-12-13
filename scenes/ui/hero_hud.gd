@@ -11,6 +11,8 @@ var _portrait_face: Label
 var _portrait_name: Label
 var _clock: Label
 var _emote_t := 0.0
+var _coins: Label
+var _weapon: Label
 
 
 func _ready() -> void:
@@ -29,6 +31,12 @@ func _ready() -> void:
 	box.add_child(_stamina)
 	_state = Label.new()
 	box.add_child(_state)
+	_coins = Label.new()
+	_coins.add_theme_font_size_override("font_size", 22)
+	_coins.add_theme_color_override("font_color", Color(1, 0.85, 0.3))
+	box.add_child(_coins)
+	_weapon = Label.new()
+	box.add_child(_weapon)
 
 	# Boss Portrait (top right)
 	_portrait = PanelContainer.new()
@@ -85,3 +93,6 @@ func _process(delta: float) -> void:
 	_stamina.value = fuzzy.stamina
 	_stamina.modulate = Color(1, 0.4, 0.4) if fuzzy.exhausted else Color.WHITE
 	_state.text = "" if fuzzy.state == Fuzzy.State.NORMAL else Fuzzy.State.keys()[fuzzy.state]
+	_coins.text = "◎ %d coins" % Game.coins_of(fuzzy.owner_peer)
+	var w := fuzzy.weapon()
+	_weapon.text = "%s (%d)" % [w.display_name, fuzzy.weapon_uses] if w else "Bare paws"

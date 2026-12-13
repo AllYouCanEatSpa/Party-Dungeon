@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SpawnTable" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/spawn_table.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+zone = 1
+monster_ids = PackedStringArray("biter")
+weights = PackedFloat32Array(1)
+interval = 16.0
+rooms_ahead = 2
+first_spawn_delay = 10.0

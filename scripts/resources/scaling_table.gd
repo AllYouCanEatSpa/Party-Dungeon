@@ -10,6 +10,8 @@ const MIN_HEROES := 2
 @export var branches: PackedInt32Array = [1, 2, 2, 3]
 ## Weapon chests outside Treasure Nooks (every Nook always has one)
 @export var extra_chests: PackedInt32Array = [2, 2, 3, 3]
+## Most naturally spawned monsters alive at once
+@export var natural_cap: PackedInt32Array = [3, 4, 5, 6]
 @export var eggs: PackedInt32Array = [6, 8, 10, 12]
 @export var boss_health: PackedInt32Array = [8, 10, 12, 14]
 @export var doom_clock_seconds: PackedInt32Array = [600, 660, 720, 780]

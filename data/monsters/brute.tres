@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="MonsterDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/monster_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "brute"
+display_name = "Brute"
+hp = 6
+speed = 2.6
+radius = 0.6
+height = 1.6
+color = Color(0.8, 0.35, 0.3, 1)
+aggro_range = 8.0
+give_up_range = 16.0
+sight_radius = 5.0
+attack_range = 1.6
+attack_windup = 0.8
+attack_cooldown = 2.0
+damage = 1
+knockback = 11.0
+lift = 5.0
+stagger_time = 0.35
+knockback_taken_mult = 0.35
+coins_min = 3
+coins_max = 6

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="WeaponDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/weapon_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "thunder_mallet"
+display_name = "Thunder Mallet"
+shape = 1
+color = Color(1, 0.9, 0.2, 1)
+damage = 4
+reach = 1.2
+radius = 1.3
+cooldown = 0.8
+knockback = 16.0
+lift = 7.0
+durability = 10
+tier = 3
+price = 0
+chest_weight = 1.0

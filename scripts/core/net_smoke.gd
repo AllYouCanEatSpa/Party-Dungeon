@@ -36,6 +36,9 @@ func _run_host() -> void:
 	if LaunchArgs.get_str("scenario") == "match":
 		await _run_match(want)
 		return
+	if LaunchArgs.get_str("scenario") == "eggs":
+		await _run_eggs(want)
+		return
 	Game.start_session("playground", 1234)
 	await _wait(2.0)
 	var fz: Array = main.players.get_children()
@@ -187,6 +190,136 @@ func _run_match(want: int) -> void:
 		if not other.is_ready():
 			_failures.append("a Hero managed to fire a trap")
 	_finish(_failures)
+
+
+## Phase 5 round trip: egg fizzle and refund, egg drop seen by everyone, a Hero on
+## another machine smashing it, a monster killed for coins, buying at the shop, and
+## opening a chest.
+func _run_eggs(want: int) -> void:
+	var deadline := Time.get_ticks_msec() + 10000
+	while Game.forced_boss_peer == 0 and Time.get_ticks_msec() < deadline:
+		await _wait(0.2)
+	Game.start_match(1234)
+	var boss := Game.boss_id
+	deadline = Time.get_ticks_msec() + 20000
+	while Game.state != &"RUN" and Time.get_ticks_msec() < deadline:
+		await _wait(0.2)
+	await _wait(1.0)
+	var lvl: DungeonLevel = main.level
+	var hero: Fuzzy = null
+	for f in main.players.get_children():
+		if (f as Fuzzy).owner_peer != 1:
+			hero = f
+	var start := lvl.rooms[0].global_position
+	hero.teleport_to(start + Vector3(0, 0.3, 0), 0.0)
+	await _wait(0.8)
+	var before: Dictionary = main.boss_eggs.supply.duplicate()
+	# 1. too close: fizzle, refunded
+	_cl_boss_drop.rpc_id(boss, "biter_egg", hero.global_position + Vector3(1.0, 0, 0))
+	await _wait(0.8)
+	if main.boss_eggs.supply != before or main.eggs.get_child_count() != 0:
+		_failures.append("close drop should fizzle and refund: %s -> %s" % [before, main.boss_eggs.supply])
+	# 2. a valid drop three metres... further away, in the Start room corner
+	var drop := start + Vector3(4.0, 0, -3.5)
+	_cl_boss_drop.rpc_id(boss, "biter_egg", drop)
+	await _wait(1.0)
+	if main.eggs.get_child_count() != 1:
+		_failures.append("valid drop: host has %d eggs" % main.eggs.get_child_count())
+	_reports.clear()
+	_cl_count_report.rpc()
+	await _wait(0.6)
+	for peer in _reports:
+		if _reports[peer].eggs != 1:
+			_failures.append("peer %d sees %d eggs" % [peer, _reports[peer].eggs])
+	# 3. the Hero smashes it
+	if main.eggs.get_child_count() == 1:
+		var egg: Egg = main.eggs.get_child(0)
+		var e := egg.global_position
+		hero.teleport_to(Vector3(e.x, start.y + 0.3, e.z + 1.0), 0.0)
+		await _wait(0.8)
+		hero.debug_command("bonk")
+		await _wait(0.8)
+		if main.eggs.get_child_count() != 0:
+			_failures.append("Hero bonk didn't smash the egg")
+	# 4. a Biter, killed for coins, coins collected
+	main.spawn_monster("biter", hero.global_position + Vector3(0, 0.3, -1.2), false)
+	await _wait(0.3)
+	for k in 3:
+		var mons: Array = main.monsters.get_children().filter(func(n): return n is Monster)
+		if mons.is_empty():
+			break
+		var m: Monster = mons[0]
+		hero.teleport_to(m.global_position - Vector3(0, 0, -1.0) + Vector3(0, 0.3, 0), 0.0)
+		await _wait(0.5)
+		hero.debug_command("bonk")
+		await _wait(0.9)
+	var coins: Array = main.pickups.get_children().filter(func(p): return p.kind == "coin")
+	print("NETSMOKE biter dropped %d coins still on the floor" % coins.size())
+	if coins.is_empty() and Game.coins_of(hero.owner_peer) == 0:
+		_failures.append("no coins from the Biter")
+	await _wait(0.8)
+	for c in coins:
+		if is_instance_valid(c):
+			hero.teleport_to((c as Node3D).global_position + Vector3(0, 0.3, 0), 0.0)
+			await _wait(0.35)
+	await _wait(0.5)
+	print("NETSMOKE hero coins %d" % Game.coins_of(hero.owner_peer))
+	if Game.coins_of(hero.owner_peer) < 1:
+		_failures.append("coins weren't collected")
+	# 5. shop
+	Game.add_coins(hero.owner_peer, 20)
+	var shop: ShopBeast = main.monsters.get_node("ShopBeast")
+	hero.teleport_to(shop.global_position + Vector3(2.0, 0.3, 0), 0.0)
+	await _wait(0.8)
+	_cl_buy.rpc_id(hero.owner_peer, "foam_sword")
+	await _wait(0.8)
+	if hero.weapon_id != "foam_sword":
+		_failures.append("shop purchase failed (weapon '%s')" % hero.weapon_id)
+	# 6. chest
+	if not lvl.chests.is_empty():
+		var chest := lvl.chests[0]
+		var front := chest.global_transform.basis.z
+		hero.teleport_to(chest.global_position + front * 1.3 + Vector3(0, 0.3, 0), atan2(front.x, front.z))
+		await _wait(0.8)
+		_cl_interact.rpc_id(hero.owner_peer)
+		await _wait(0.8)
+		if not chest.opened:
+			_failures.append("chest didn't open")
+	_reports.clear()
+	_cl_count_report.rpc()
+	await _wait(0.6)
+	for peer in _reports:
+		if _reports[peer].weapon != "foam_sword" or not _reports[peer].chest_open:
+			_failures.append("peer %d out of sync: %s" % [peer, str(_reports[peer])])
+	_finish(_failures)
+
+
+@rpc("authority", "reliable")
+func _cl_boss_drop(id: String, pos: Vector3) -> void:
+	main.boss_eggs.request_drop(id, pos)
+
+
+@rpc("authority", "reliable")
+func _cl_buy(id: String) -> void:
+	(main.monsters.get_node("ShopBeast") as ShopBeast).buy(id)
+
+
+@rpc("authority", "reliable")
+func _cl_interact() -> void:
+	var f := main.local_fuzzy() as Fuzzy
+	if f:
+		f.try_interact()
+
+
+@rpc("authority", "reliable")
+func _cl_count_report() -> void:
+	var weapon := ""
+	for f in main.players.get_children():
+		if (f as Fuzzy).owner_peer != 1:
+			weapon = (f as Fuzzy).weapon_id
+	var lvl := main.level as DungeonLevel
+	var opened: bool = lvl != null and not lvl.chests.is_empty() and lvl.chests[0].opened
+	_srv_report_dict.rpc_id(1, {"eggs": main.eggs.get_child_count(), "weapon": weapon, "chest_open": opened})
 
 
 @rpc("authority", "reliable")

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ShopDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/shop_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "The Wandering Shop"
+keeper_name = "Hexa"
+sells_tiers = PackedInt32Array(1, 2)
+follow_distance = 6.0
+speed = 5.5
+catch_up_distance = 30.0
+interact_range = 3.2
+stride_bob = 0.15

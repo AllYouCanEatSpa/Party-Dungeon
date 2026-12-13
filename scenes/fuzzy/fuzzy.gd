@@ -46,6 +46,13 @@ var net_pos := Vector3.ZERO
 var net_rot_y := 0.0
 var net_vel := Vector3.ZERO
 var carrier_peer := 0
+## Held weapon (host-owned, synced to everyone). "" = bare-pawed Bonk.
+var weapon_id := "":
+	set(v):
+		weapon_id = v
+		_refresh_weapon_visual()
+var weapon_uses := 0
+var _weapon_mesh: Node3D
 var stamina: float = 0.0
 var exhausted := false
 var held: Node3D = null
@@ -105,8 +112,9 @@ func _build_sync() -> void:
 	add_child(move_sync)
 
 	var sc := SceneReplicationConfig.new()
-	sc.add_property(NodePath(":hearts"))
-	sc.property_set_replication_mode(NodePath(":hearts"), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
+	for prop in [":hearts", ":weapon_id", ":weapon_uses"]:
+		sc.add_property(NodePath(prop))
+		sc.property_set_replication_mode(NodePath(prop), SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE)
 	status_sync = MultiplayerSynchronizer.new()
 	status_sync.name = "StatusSync"
 	status_sync.replication_config = sc
@@ -274,26 +282,37 @@ func _handle_actions() -> void:
 	if input.consume_grab():
 		if held:
 			drop_held()
-		else:
-			try_grab()
+		elif try_grab() == null:
+			try_interact()
 
 
 # --- Bonk -----------------------------------------------------------------------
 
 ## Swing in front of the Fuzzy. Returns everything that was hit.
+func weapon() -> WeaponDef:
+	return Tuning.weapon_def(weapon_id) if weapon_id != "" else null
+
+
 func bonk() -> Array:
-	_bonk_cd = stats.bonk_cooldown
+	var w := weapon()
+	_bonk_cd = w.cooldown if w else stats.bonk_cooldown
 	_squash = 0.8
 	make_noise(0.7)
+	if _weapon_mesh:
+		var tw := create_tween()
+		tw.tween_property(_weapon_mesh, "rotation:x", -1.6, 0.08)
+		tw.tween_property(_weapon_mesh, "rotation:x", 0.0, 0.2)
 	var hits: Array = []
-	var center := global_position + Vector3.UP * stats.height * 0.5 + forward() * stats.bonk_reach
-	for collider in _overlap_sphere(center, stats.bonk_radius):
+	var reach := w.reach if w else stats.bonk_reach
+	var radius := w.radius if w else stats.bonk_radius
+	var center := global_position + Vector3.UP * stats.height * 0.5 + forward() * reach
+	for collider in _overlap_sphere(center, radius):
 		if collider == self or collider == held:
 			continue
 		var dir: Vector3 = collider.global_position - global_position
 		dir.y = 0
 		dir = forward() if dir.length() < 0.01 else dir.normalized()
-		var impulse := dir * stats.bonk_knockback + Vector3.UP * stats.bonk_lift
+		var impulse := dir * (w.knockback if w else stats.bonk_knockback) + Vector3.UP * (w.lift if w else stats.bonk_lift)
 		if not (collider is Fuzzy or collider is RigidBody3D or collider.is_in_group(BONK_GROUP)):
 			continue
 		Net.send(1, self, &"_srv_bonk", [collider.get_path(), impulse])
@@ -309,13 +328,19 @@ func _srv_bonk(target_path: NodePath, impulse: Vector3) -> void:
 	if not multiplayer.is_server() or not _sender_owns_me():
 		return
 	var target := get_node_or_null(target_path) as Node3D
-	if target == null or target.global_position.distance_to(global_position) > 4.0:
+	if target == null or target.global_position.distance_to(global_position) > 5.0:
 		return
-	impulse = impulse.limit_length(stats.bonk_knockback * 2.0)
+	var w := weapon()
+	impulse = impulse.limit_length((w.knockback if w else stats.bonk_knockback) * 2.0)
 	if target is Fuzzy:
 		(target as Fuzzy).apply_knockback(impulse)
 	elif target.is_in_group(BONK_GROUP) and target.has_method("on_bonked"):
-		target.on_bonked(self, impulse)
+		target.on_bonked(self, impulse, w.damage if w else 1)
+		if w:
+			weapon_uses -= 1
+			if weapon_uses <= 0:
+				weapon_id = ""
+				Fx.puff(get_tree(), global_position + Vector3.UP, w.color)
 	elif target is RigidBody3D:
 		var rb := target as RigidBody3D
 		var flat := Vector3(impulse.x, 0, impulse.z).normalized()
@@ -506,6 +531,57 @@ func _own_release_held() -> void:
 	if multiplayer.get_remote_sender_id() not in [0, 1]:
 		return
 	held = null
+
+
+# --- Weapons & interaction ----------------------------------------------------------
+
+## Host: put a weapon in this Fuzzy's paws (replaces the old one).
+func equip_weapon(id: String) -> void:
+	if not multiplayer.is_server():
+		return
+	var def := Tuning.weapon_def(id)
+	if def == null:
+		return
+	weapon_id = id
+	weapon_uses = def.durability
+
+
+func _refresh_weapon_visual() -> void:
+	if _weapon_mesh:
+		_weapon_mesh.queue_free()
+		_weapon_mesh = null
+	var def := Tuning.weapon_def(weapon_id) if weapon_id != "" else null
+	if def == null or visual == null:
+		return
+	_weapon_mesh = WeaponVisual.build(def)
+	_weapon_mesh.position = Vector3(stats.radius + 0.1, 0.0, -0.15)
+	visual.add_child(_weapon_mesh)
+
+
+## Grab button with nothing to pick up: open a chest, take a weapon, visit the shop.
+func try_interact() -> Node3D:
+	var front := global_position + forward() * 0.8
+	var best: Node3D = null
+	var best_d := INF
+	for n in get_tree().get_nodes_in_group(Pickup.INTERACT_GROUP):
+		var node := n as Node3D
+		var limit: float = node.get("interact_range") if node.get("interact_range") != null else 2.0
+		var d := node.global_position.distance_to(front)
+		if d < limit and d < best_d:
+			best_d = d
+			best = node
+	if best:
+		Net.send(1, self, &"_srv_interact", [best.get_path()])
+	return best
+
+
+@rpc("any_peer", "reliable")
+func _srv_interact(path: NodePath) -> void:
+	if not multiplayer.is_server() or not _sender_owns_me():
+		return
+	var node := get_node_or_null(path) as Node3D
+	if node and node.has_method("interact") and node.global_position.distance_to(global_position) < 6.0:
+		node.interact(self)
 
 
 # --- Noise (feeds Boss Sight) -------------------------------------------------------

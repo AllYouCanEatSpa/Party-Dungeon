@@ -273,3 +273,38 @@ func _srv_boss_emote(i: int) -> void:
 @rpc("authority", "call_local", "reliable")
 func _cl_boss_emote(i: int) -> void:
 	Events.boss_emote.emit(i)
+
+
+# --- Coins (spent at the Wandering Shop) ---------------------------------------------
+
+## peer -> coins. Host-owned, broadcast on change.
+var coins: Dictionary = {}
+
+
+func coins_of(peer_id: int) -> int:
+	return coins.get(peer_id, 0)
+
+
+## Host only.
+func add_coins(peer_id: int, amount: int) -> void:
+	if not multiplayer.is_server():
+		return
+	coins[peer_id] = maxi(coins_of(peer_id) + amount, 0)
+	if Net.is_online():
+		_cl_coins.rpc(peer_id, coins[peer_id])
+	else:
+		_cl_coins(peer_id, coins[peer_id])
+
+
+## Host only. Returns false if they can't afford it.
+func spend_coins(peer_id: int, amount: int) -> bool:
+	if not multiplayer.is_server() or coins_of(peer_id) < amount:
+		return false
+	add_coins(peer_id, -amount)
+	return true
+
+
+@rpc("authority", "call_local", "reliable")
+func _cl_coins(peer_id: int, value: int) -> void:
+	coins[peer_id] = value
+	Events.coins_changed.emit(peer_id, value)

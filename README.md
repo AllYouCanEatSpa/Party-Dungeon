@@ -30,7 +30,7 @@ Every window can auto-join with a role using flags after `--`:
 | `--name=X`, `--color=#hex` | Player name and fur color |
 | `--autoready` | Ready up as soon as you're in the lobby |
 | `--solo` | Skip the menu and open the playground alone |
-| `--bot` | A simple bot drives this window's Fuzzy |
+| `--bot` | A bot plays for this window: Hero bot in dungeons (walks the main path, smashes eggs, fights, opens chests), Boss bot as Boss (springs traps on visible Heroes, drops eggs) |
 | `--seed=N` | Dungeon seed |
 | `--boss` | Crown this window's player in the next match (testing) |
 | `--autostart=N` | Host starts a match once N players are in and ready |
@@ -54,6 +54,10 @@ Host, pick **Match** in the lobby, choose a crown mode (rotate, random, voluntee
 | Spring a trap | Left-click its icon |
 | React on every Hero's Boss Portrait | Z X C R G H |
 
+| Pick an egg / drop it | 1–6, then click a floor spot at least 3 m from every Hero (too close and it fizzles, refunded) |
+
+Heroes bonk eggs to smash them (Brute eggs take three hits), or grab and throw them. Monsters drop coins. Spend coins at the **Wandering Shop**, the biomechanical beast that follows the group with Hexa the witch on its back: walk up and press grab. It sells tier 1 and 2 weapons. Tier 3 weapons are only in chests around the dungeon (press grab at a chest). Rooms also spawn monsters on their own ahead of the group.
+
 Heroes are only visible to the Boss near ready traps or while making noise (sprinting, jumping, bonking, throwing). Where the Boss is looking, Heroes see a ghostly eye.
 
 ## Checks
@@ -71,7 +75,7 @@ godot --headless --fixed-fps 60 --path . res://tests/test_runner.tscn -- --filte
 | Script | What it does |
 |---|---|
 | `tools/check.sh` | Local CI: import, tests, smoke-boot |
-| `tools/net_smoke.sh [N] [throw\|dungeon]` | N-instance headless network test on localhost (grab/throw/bonk, dungeon layout hashes, or a full Phase 4 match round trip) |
+| `tools/net_smoke.sh [N] [throw\|dungeon]` | N-instance headless network test on localhost (grab/throw/bonk, dungeon layout hashes, a Phase 4 match round trip, or eggs/monsters/coins/shop/chests) |
 | `tools/build_room_kit.gd` | Rebuilds the gray-box room scenes and their `RoomDef`s from `RoomKit.SPECS` |
 | `tools/setup_input_map.gd` | Rewrites the input map in `project.godot` from one readable table |
 | `tools/generate_data.gd` | Writes default tuning `.tres` files into `data/` (never overwrites unless `--force`) |

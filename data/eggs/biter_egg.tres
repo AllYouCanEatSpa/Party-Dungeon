@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="EggDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/egg_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "biter_egg"
+display_name = "Biter Egg"
+monster_id = "biter"
+supply_share = 0.6
+hatch_time = 7.0
+hits_to_smash = 1
+size = 0.55
+color = Color(0.9, 0.85, 0.7, 1)
+spot_color = Color(0.4, 0.75, 0.3, 1)
+sight_radius = 3.0
+min_hero_distance = 3.0
