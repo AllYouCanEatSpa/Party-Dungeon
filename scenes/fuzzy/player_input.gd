@@ -1,0 +1,26 @@
+class_name PlayerInput
+extends Node
+## Reads the local keyboard/mouse/gamepad into the parent Fuzzy's FuzzyInput.
+
+var camera: HeroCamera
+
+
+func _ready() -> void:
+	process_physics_priority = -10  # run before the Fuzzy simulates
+
+
+func _physics_process(_delta: float) -> void:
+	var fuzzy := get_parent() as Fuzzy
+	if fuzzy == null or not fuzzy.is_multiplayer_authority():
+		return
+	var i := fuzzy.input
+	i.move = Input.get_vector("move_left", "move_right", "move_back", "move_forward")
+	i.sprint = Input.is_action_pressed("sprint")
+	if Input.is_action_just_pressed("jump"):
+		i.jump = true
+	if Input.is_action_just_pressed("bonk") and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+		i.bonk = true
+	if Input.is_action_just_pressed("grab") and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+		i.grab = true
+	if camera:
+		i.aim_yaw = camera.yaw

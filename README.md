@@ -24,8 +24,8 @@ Everything runs locally. There are deliberately **no GitHub Actions workflows** 
 
 ```sh
 tools/check.sh            # import + tests + boot the main scene headless
-godot --headless --path . res://tests/test_runner.tscn                     # tests only
-godot --headless --path . res://tests/test_runner.tscn -- --filter=phase0  # some tests
+godot --headless --fixed-fps 60 --path . res://tests/test_runner.tscn                     # tests only
+godot --headless --fixed-fps 60 --path . res://tests/test_runner.tscn -- --filter=phase0  # some tests
 ```
 
 ## Tools
