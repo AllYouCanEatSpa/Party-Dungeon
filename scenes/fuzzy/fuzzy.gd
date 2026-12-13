@@ -28,6 +28,8 @@ const SYNC_INTERVAL := 0.05  ## 20 Hz movement sync
 @export var display_name: String = ""
 ## The Boss in the Throne Room: bigger, crowned, lots of hearts, Bonk only.
 @export var is_boss_form := false
+## Pattern / eyes / hat (Cosmetics), set at spawn
+var cosmetics: Dictionary = {}
 
 var stats: FuzzyStats
 var input := FuzzyInput.new()
@@ -68,6 +70,7 @@ var _heal_cd := 0.0
 var _last_shot_time := -100.0
 var _shot_tokens := 3.0
 var _weapon_rest := Vector3.ZERO
+var _hat: Node3D
 ## Host: what last hurt this Fuzzy (for the match log)
 var last_damage_cause := ""
 var stamina: float = 0.0
@@ -783,6 +786,50 @@ func _own_revived() -> void:
 	_set_state(State.NORMAL)
 
 
+# --- Emotes -------------------------------------------------------------------------
+
+const EMOTES := ["*waves*", "HAHAHA", "COME AT ME", "*dances*", "*sobs*", "<3"]
+
+var _emote_label: Label3D
+var _emote_t := 0.0
+
+
+## Owner: show an emote bubble to everyone.
+func emote(i: int) -> void:
+	if not is_multiplayer_authority() or i < 0 or i >= EMOTES.size():
+		return
+	if Net.is_online():
+		_cl_emote.rpc(i)
+	else:
+		_cl_emote(i)
+	if i == 1:
+		make_noise(0.9)  # laughing is loud
+
+
+@rpc("any_peer", "call_local", "reliable")
+func _cl_emote(i: int) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	if sender != 0 and sender != owner_peer and sender != multiplayer.get_unique_id():
+		return
+	if i < 0 or i >= EMOTES.size() or visual == null:
+		return
+	if _emote_label == null:
+		_emote_label = Label3D.new()
+		_emote_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_emote_label.fixed_size = true
+		_emote_label.pixel_size = 0.0014
+		_emote_label.font_size = 40
+		_emote_label.outline_size = 10
+		_emote_label.position.y = stats.height * 0.5 + 0.75
+		visual.add_child(_emote_label)
+	_emote_label.text = EMOTES[i]
+	_emote_label.modulate = Color.WHITE
+	_emote_label.visible = true
+	_emote_t = 2.2
+	_squash = 1.25
+	Events.emote.emit(self, i)
+
+
 ## Host: the Boss form throws a Tantrum (faster, angrier).
 func start_tantrum(speed_mult: float) -> void:
 	if multiplayer.is_server():
@@ -971,8 +1018,13 @@ func _build_body() -> void:
 	body_mesh.material_override = _body_mat
 	visual.add_child(body_mesh)
 
+	var look := Cosmetics.sanitize(cosmetics)
+	Cosmetics.add_pattern(visual, look.pattern, stats.radius, stats.height, fur_color)
 	for side in [-1.0, 1.0]:
-		_add_googly_eye(Vector3(side * stats.radius * 0.42, stats.height * 0.22, -stats.radius * 0.88))
+		var eye := _add_googly_eye(Vector3(side * stats.radius * 0.42, stats.height * 0.22, -stats.radius * 0.88))
+		Cosmetics.add_eye_style(eye, look.eyes, side)
+	if not is_boss_form:
+		_hat = Cosmetics.add_hat(visual, look.hat, stats.height * 0.5 - 0.02, fur_color)
 
 	if is_boss_form:
 		var crown := MeshInstance3D.new()
@@ -1005,7 +1057,7 @@ func set_fur_color(c: Color) -> void:
 		_body_mat.albedo_color = c
 
 
-func _add_googly_eye(pos: Vector3) -> void:
+func _add_googly_eye(pos: Vector3) -> MeshInstance3D:
 	var white := MeshInstance3D.new()
 	var white_mesh := SphereMesh.new()
 	white_mesh.radius = 0.12
@@ -1025,9 +1077,17 @@ func _add_googly_eye(pos: Vector3) -> void:
 	white.add_child(pupil)
 	_pupils.append(pupil)
 	_pupil_velocity.append(Vector3.ZERO)
+	return white
 
 
 func _process(delta: float) -> void:
+	if _emote_t > 0.0:
+		_emote_t -= delta
+		_emote_label.modulate.a = clampf(_emote_t * 2.0, 0.0, 1.0)
+		if _emote_t <= 0.0:
+			_emote_label.visible = false
+	if _hat and _hat.has_node("Propeller"):
+		(_hat.get_node("Propeller") as Node3D).rotation.y += delta * (6.0 + velocity.length() * 3.0)
 	_wobble_eyes(delta)
 	_animate_body(delta)
 

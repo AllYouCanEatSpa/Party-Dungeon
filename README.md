@@ -60,6 +60,14 @@ Heroes bonk eggs to smash them (Brute eggs take three hits), or grab and throw t
 
 Heroes are only visible to the Boss near ready traps or while making noise (sprinting, jumping, bonking, throwing). Where the Boss is looking, Heroes see a ghostly eye.
 
+### Friends, voice and looks
+
+- **Voice chat**: push to talk (B) by default, or an open mic, picked in the menu. Heroes hear each other in 3D, muffled through walls. While overseeing, the Boss talks over the dungeon **PA** (deeper, with echo; also on V), and only hears the Heroes it can see. Ghosts whisper. With **Voice gives away your position** on (host's lobby toggle), loud talking or laughing reveals you to the Boss.
+- **Emotes**: tap T to wave, or hold T and press 1–6 (wave, laugh, taunt, dance, sob, heart). Laughing is loud.
+- **Looks**: fur color, pattern, eyes and hat in the menu, saved on this computer.
+- **Steam**: lobbies, invites and relay play are built but need the GodotSteam plugin and an App ID. See [docs/STEAM.md](docs/STEAM.md). Until then, host or join by IP.
+- **Party Points** show next to names in the lobby.
+
 ### The Run, the Throne Room and Results
 
 - **Doom Clock** (top centre): 10 to 13 minutes depending on the number of Heroes. If it hits zero, the Boss wins.
@@ -88,7 +96,7 @@ godot --headless --fixed-fps 60 --path . res://tests/test_runner.tscn -- --filte
 | Script | What it does |
 |---|---|
 | `tools/check.sh` | Local CI: import, tests, smoke-boot |
-| `tools/net_smoke.sh [N] [throw\|dungeon\|match\|eggs\|full]` | N-instance headless network test on localhost (grab/throw/bonk, dungeon layout hashes, a Phase 4 match round trip, eggs/monsters/coins/shop/chests, or `full`: a whole match with bots, revive, ghost heal, Campfire, Throne Gate, Throne Room, Results and a rematch) |
+| `tools/net_smoke.sh [N] [throw\|dungeon\|match\|eggs\|full]` | N-instance headless network test on localhost (grab/throw/bonk, dungeon layout hashes, a Phase 4 match round trip, eggs/monsters/coins/shop/chests, or `full`: a whole match with bots, revive, ghost heal, Campfire, Throne Gate, Throne Room, Results and a rematch; `voice`: Boss PA, a loud Hero heard in 3D and spotted by the Boss) |
 | `tools/build_room_kit.gd` | Rebuilds the gray-box room scenes and their `RoomDef`s from `RoomKit.SPECS` |
 | `tools/setup_input_map.gd` | Rewrites the input map in `project.godot` from one readable table |
 | `tools/generate_data.gd` | Writes default tuning `.tres` files into `data/` (never overwrites unless `--force`) |

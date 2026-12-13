@@ -22,6 +22,7 @@ var downs_by_cause: Dictionary = {}
 var per_peer: Dictionary = {}
 var started_at := 0.0
 var furthest_room := 0
+var last_boss_hitter := 0
 var _t := 0.0
 
 
@@ -37,10 +38,13 @@ func _ready() -> void:
 	Events.hero_downed.connect(_on_downed)
 	Events.hero_revived.connect(_on_revived)
 	Events.hero_ghosted.connect(func(_f): ghosts += 1)
-	Events.boss_hit.connect(func(peer, dmg): _add(peer, "boss_damage", dmg))
+	Events.boss_hit.connect(func(peer, dmg): _add(peer, "boss_damage", dmg); last_boss_hitter = peer)
+	Events.ghost_healed.connect(func(g, _t): _add((g as Fuzzy).owner_peer, "ghost_heals", 1))
+	Events.voice_loudness.connect(func(peer, level): if level >= Game.rules.voice_noise_threshold and Game.in_match(): _add(peer, "loud_ticks", 1))
+	Events.emote.connect(func(f, _i): if Game.in_match(): _add((f as Fuzzy).owner_peer, "emotes", 1))
 	Events.coins_changed.connect(_on_coins)
 	Events.gate_opened.connect(func(): gate_opened_at = _t)
-	Events.trap_hit.connect(func(_trap, _f): _add(Game.boss_id, "trap_hits", 1))
+	Events.trap_hit.connect(func(_trap, f): _add(Game.boss_id, "trap_hits", 1); _add((f as Fuzzy).owner_peer, "trap_hits_taken", 1))
 	Game.throne_started.connect(func(): throne_reached_at = _t)
 
 
@@ -56,6 +60,7 @@ func reset() -> void:
 	downs_by_cause.clear()
 	per_peer.clear()
 	furthest_room = 0
+	last_boss_hitter = 0
 	_last_coins.clear()
 	_t = 0.0
 
@@ -139,6 +144,10 @@ func awards() -> Array:
 		["boss_bonker", "Royal Pain", "boss_damage"],
 		["piggy_bank", "Piggy Bank", "coins"],
 		["butterfingers", "Faceplant Champion", "downs"],
+		["ghost_doctor", "Ghost Doctor", "ghost_heals"],
+		["loudmouth", "Loudmouth", "loud_ticks"],
+		["pin_cushion", "Pin Cushion", "trap_hits_taken"],
+		["show_off", "Show-Off", "emotes"],
 	]
 	var heroes := Game.hero_ids()
 	for d in defs:
@@ -151,6 +160,8 @@ func awards() -> Array:
 				best = peer
 		if best != 0:
 			out.append({"id": d[0], "title": d[1], "peer": best, "value": best_v})
+	if Game.state == &"THRONE" and last_boss_hitter != 0 and heroes.has(last_boss_hitter):
+		out.append({"id": "kingslayer", "title": "Kingslayer", "peer": last_boss_hitter, "value": 1})
 	if Game.boss_id != 0 and stat_of(Game.boss_id, "downs_caused") > 0:
 		out.append({"id": "tyrant", "title": "Tyrant", "peer": Game.boss_id, "value": stat_of(Game.boss_id, "downs_caused")})
 	return out

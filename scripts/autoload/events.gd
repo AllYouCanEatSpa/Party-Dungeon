@@ -28,4 +28,6 @@ signal gate_opened
 signal ghost_healed(ghost: Node, target: Node)
 signal banner(text: String, color: Color, time: float)
 signal camera_shake(amount: float)
+signal voice_loudness(peer_id: int, level: float)
+signal emote(fuzzy: Node, index: int)
 @warning_ignore_restore("unused_signal")
