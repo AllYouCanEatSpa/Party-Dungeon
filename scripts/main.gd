@@ -31,6 +31,9 @@ var gaze: Gaze
 var boss_sight: BossSight
 var boss_hud: BossHUD
 var crowning_ui: CrowningUI
+var results_ui: ResultsUI
+var hero_life: HeroLife
+var match_stats: MatchStats
 var _downed_for := 0.0
 
 
@@ -52,6 +55,13 @@ func _ready() -> void:
 	props = _add(world, Node3D.new(), "Props")
 	pickups = _add(world, Node3D.new(), "Pickups")
 	_add(world, Fx.new(), "Fx")
+	_add(world, Pings.new(), "Pings")
+	hero_life = HeroLife.new()
+	hero_life.main = self
+	_add(world, hero_life, "HeroLife")
+	match_stats = MatchStats.new()
+	match_stats.main = self
+	_add(world, match_stats, "MatchStats")
 	player_spawner = _make_spawner("PlayerSpawner", players, _spawn_player)
 	prop_spawner = _make_spawner("PropSpawner", props, _spawn_prop)
 	egg_spawner = _make_spawner("EggSpawner", eggs, _spawn_egg_node)
@@ -77,6 +87,7 @@ func _ready() -> void:
 	boss_hud.visible = false
 	crowning_ui = _add(ui, CrowningUI.new(), "Crowning")
 	shop_ui = _add(ui, ShopUI.new(), "Shop")
+	results_ui = _add(ui, ResultsUI.new(), "Results")
 	overseer.boss_eggs = boss_eggs
 	boss_hud.boss_eggs = boss_eggs
 	Events.egg_hatched.connect(func(_egg, monster_id, pos): if multiplayer.is_server(): spawn_monster(monster_id, pos, false))
@@ -142,6 +153,12 @@ func _on_session_started(level_name: String, seed_value: int) -> void:
 	lobby.visible = false
 	if level:
 		level.queue_free()
+	hero_life.reset()
+	match_stats.reset()
+	boss_sight.reset()
+	_use_hero_view()
+	if multiplayer.is_server() and Game.state == &"CROWNING":
+		_clear_world()  # a fresh match: everyone respawns, nothing carries over
 	match level_name:
 		"dungeon":
 			var d := DungeonLevel.new()
@@ -191,9 +208,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		Game.start_session("dungeon", (Game.session_seed + 1) % 1000000)
 
 
+## Host: remove every spawned thing right away (the spawners replicate it), so the
+## same names can be spawned again in the same frame.
+func _clear_world() -> void:
+	for n in players.get_children() + props.get_children() + eggs.get_children() + monsters.get_children() + pickups.get_children():
+		n.get_parent().remove_child(n)
+		n.queue_free()
+	if has_node("BossBot"):
+		get_node("BossBot").queue_free()
+
+
 func _on_session_ended() -> void:
 	for n in players.get_children() + props.get_children() + eggs.get_children() + monsters.get_children() + pickups.get_children():
 		n.queue_free()
+	if has_node("BossBot"):
+		get_node("BossBot").queue_free()
 	if level:
 		level.queue_free()
 		level = null
@@ -219,6 +248,7 @@ func _on_state_entered(state_name: StringName, _d: Dictionary) -> void:
 					boss_fuzzy.queue_free()
 				boss_eggs.reset_supply(Game.hero_ids().size())
 				natural_spawner.reset()
+				_spawn_gizmo_rack()
 			if dl:
 				dl.apply_boss_decor(Net.player_color(Game.boss_id))
 				dl.set_start_barriers(true)
@@ -229,6 +259,55 @@ func _on_state_entered(state_name: StringName, _d: Dictionary) -> void:
 		&"RUN":
 			if dl:
 				dl.set_start_barriers(false)
+				if multiplayer.is_server():
+					_spawn_ghost_orbs(dl)
+		&"THRONE":
+			if Game.local_is_boss():
+				if has_node("BossBot"):
+					get_node("BossBot").queue_free()
+				boss_sight.reset()
+				_use_hero_view()
+		&"RESULTS":
+			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+
+## Host: the Gizmo rack in the Start room, one Gizmo per Hero, alternating kinds.
+func _spawn_gizmo_rack() -> void:
+	var dl := level as DungeonLevel
+	if dl == null:
+		return
+	var ids: Array = []
+	for def in Tuning.gizmo_defs:
+		ids.append(def.id)
+	if ids.is_empty():
+		return
+	var start := dl.start_room()
+	var n := Game.hero_ids().size()
+	for i in n:
+		var x := (i - (n - 1) / 2.0) * 1.2
+		var pos := start.global_transform * Vector3(x, 0.3, -start.size.z * 0.5 + 1.6)
+		spawn_pickup({"kind": "gizmo", "gizmo": ids[i % ids.size()], "pos": pos})
+
+
+## Host: energy orbs (only ghosts see them) scattered through the main path rooms.
+func _spawn_ghost_orbs(dl: DungeonLevel) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("orbs:%d" % Game.session_seed)
+	for r in dl.main_path_rooms():
+		if r == dl.start_room() or r == dl.throne_room():
+			continue
+		for i in Game.rules.ghost_orbs_per_room:
+			var local := Vector3(rng.randf_range(-0.35, 0.35) * r.size.x, 1.1, rng.randf_range(-0.35, 0.35) * r.size.z)
+			spawn_pickup({"kind": "orb", "pos": r.global_transform * local, "value": Game.rules.ghost_orb_energy})
+
+
+## Host: the Boss enters the Throne Room in person.
+func spawn_boss_form() -> void:
+	var dl := level as DungeonLevel
+	if dl == null or players.has_node(str(Game.boss_id)):
+		return
+	var id := Game.boss_id
+	player_spawner.spawn({"id": id, "name": Net.player_name(id), "color": Net.player_color(id), "pos": dl.throne_seat(), "boss_form": true})
 
 
 func _fly_off_later() -> void:
@@ -274,6 +353,7 @@ func _spawn_player(d: Dictionary) -> Node:
 	f.display_name = d.name
 	f.fur_color = d.color
 	f.position = d.pos
+	f.is_boss_form = d.get("boss_form", false)
 	if d.id == multiplayer.get_unique_id():
 		_attach_local_controls.call_deferred(f)
 	return f
@@ -281,7 +361,12 @@ func _spawn_player(d: Dictionary) -> Node:
 
 func _attach_local_controls(f: Fuzzy) -> void:
 	if LaunchArgs.has("bot"):
-		_add(f, HeroBot.new() if Game.level == "dungeon" else WanderBot.new(), "Bot")
+		var bot: Node = WanderBot.new()
+		if f.is_boss_form:
+			bot = BossFormBot.new()
+		elif Game.level == "dungeon":
+			bot = HeroBot.new()
+		_add(f, bot, "Bot")
 	else:
 		var pi := PlayerInput.new()
 		pi.camera = hero_camera
@@ -298,6 +383,7 @@ func _next_name(prefix: String) -> String:
 
 
 func spawn_egg(egg_id: String, pos: Vector3) -> void:
+	match_stats.note_egg_dropped()
 	egg_spawner.spawn({"id": egg_id, "pos": pos, "name": _next_name("Egg")})
 
 
@@ -307,7 +393,7 @@ func spawn_monster(monster_id: String, pos: Vector3, natural: bool) -> void:
 
 func spawn_pickup(d: Dictionary) -> void:
 	var data := d.duplicate()
-	data["name"] = _next_name("Coin" if d.get("kind", "coin") == "coin" else "Weapon")
+	data["name"] = _next_name(String(d.get("kind", "coin")).capitalize())
 	pickup_spawner.spawn(data)
 
 
@@ -369,7 +455,7 @@ func _physics_process(delta: float) -> void:
 		return
 	for n in players.get_children():
 		var f := n as Fuzzy
-		if f.state == Fuzzy.State.DOWNED:
+		if f.state == Fuzzy.State.DOWNED and Game.state == &"SANDBOX":
 			f.set_meta("downed_for", f.get_meta("downed_for", 0.0) + delta)
 			if f.get_meta("downed_for") > 3.0:
 				f.set_meta("downed_for", 0.0)

@@ -170,6 +170,24 @@ func _phase5_defaults() -> Array:
 		d.chest_weight = w[13]
 		out.append(["res://data/weapons/%s.tres" % d.id, d])
 	out.append(["res://data/shop.tres", ShopDef.new()])
+	var cork := GizmoDef.new()
+	cork.id = "cork"
+	cork.display_name = "Cork"
+	cork.effect = GizmoDef.Effect.CORK
+	cork.uses = 3
+	cork.duration = 15.0
+	cork.radius = 2.2
+	cork.color = Color(0.75, 0.55, 0.3)
+	out.append(["res://data/gizmos/cork.tres", cork])
+	var lantern := GizmoDef.new()
+	lantern.id = "lantern"
+	lantern.display_name = "Lantern"
+	lantern.effect = GizmoDef.Effect.LANTERN
+	lantern.uses = 2
+	lantern.duration = 10.0
+	lantern.radius = 18.0
+	lantern.color = Color(1.0, 0.85, 0.4)
+	out.append(["res://data/gizmos/lantern.tres", lantern])
 
 	var z1 := SpawnTable.new()
 	z1.zone = 1

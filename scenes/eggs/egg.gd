@@ -18,6 +18,8 @@ var net_rot := Vector3.ZERO
 var hatch_frac := 0.0
 var corked := false
 var sight_radius := 3.0
+## Host: the peer whose hit smashed it (0 = not a Hero), for the match log
+var smashed_by := 0
 var _shell: MeshInstance3D
 var _cork_mesh: MeshInstance3D
 var _wob := 0.0
@@ -117,6 +119,8 @@ func on_bonked(_by: Node, impulse: Vector3, damage: int = 1) -> void:
 	if not multiplayer.is_server():
 		return
 	hits_left -= maxi(damage, 1)
+	if _by is Fuzzy:
+		smashed_by = (_by as Fuzzy).owner_peer
 	if hits_left <= 0:
 		smash()
 	else:

@@ -60,6 +60,18 @@ Heroes bonk eggs to smash them (Brute eggs take three hits), or grab and throw t
 
 Heroes are only visible to the Boss near ready traps or while making noise (sprinting, jumping, bonking, throwing). Where the Boss is looking, Heroes see a ghostly eye.
 
+### The Run, the Throne Room and Results
+
+- **Doom Clock** (top centre): 10 to 13 minutes depending on the number of Heroes. If it hits zero, the Boss wins.
+- **Gizmo rack** in the Start room: one Gizmo per Hero. **Cork** (F) freezes an egg's hatch timer. **Lantern** (F) lights up nearby eggs and monsters for the team.
+- **Ping** with Q or the middle mouse button.
+- **Downed** at 0 hearts. A teammate revives you by holding grab next to you. If nobody comes before the bleed-out timer ends, you become a **ghost**.
+- **Ghosts** can't use items. They float around collecting glowing energy orbs that only ghosts can see. Bonk casts a healing spell: one heart on the hurt teammate in front of you, for 2 energy. The Campfire brings ghosts back once a living Hero reaches it.
+- **Wipe**: if every Hero is down or a ghost, the Boss wins.
+- **Throne Gate**: it only opens when two Heroes (or every living Hero, if fewer) push it together.
+- **Throne Room**: when a living Hero walks in, the Boss drops into the room in person as a big crowned Fuzzy, in third person. Bonk the Boss to 0 hearts to win.
+- **Results** shows the winner, awards (Egg Smasher, Field Medic, Royal Pain and others) and Party Points. The host picks Rematch or Lobby. Each match writes a JSON log to `user://match_logs/`.
+
 ## Checks
 
 Everything runs locally. There are deliberately **no GitHub Actions workflows** in this repo.
@@ -75,7 +87,7 @@ godot --headless --fixed-fps 60 --path . res://tests/test_runner.tscn -- --filte
 | Script | What it does |
 |---|---|
 | `tools/check.sh` | Local CI: import, tests, smoke-boot |
-| `tools/net_smoke.sh [N] [throw\|dungeon]` | N-instance headless network test on localhost (grab/throw/bonk, dungeon layout hashes, a Phase 4 match round trip, or eggs/monsters/coins/shop/chests) |
+| `tools/net_smoke.sh [N] [throw\|dungeon\|match\|eggs\|full]` | N-instance headless network test on localhost (grab/throw/bonk, dungeon layout hashes, a Phase 4 match round trip, eggs/monsters/coins/shop/chests, or `full`: a whole match with bots, revive, ghost heal, Campfire, Throne Gate, Throne Room, Results and a rematch) |
 | `tools/build_room_kit.gd` | Rebuilds the gray-box room scenes and their `RoomDef`s from `RoomKit.SPECS` |
 | `tools/setup_input_map.gd` | Rewrites the input map in `project.godot` from one readable table |
 | `tools/generate_data.gd` | Writes default tuning `.tres` files into `data/` (never overwrites unless `--force`) |

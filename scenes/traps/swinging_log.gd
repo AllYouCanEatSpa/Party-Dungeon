@@ -115,4 +115,4 @@ func set_phase_time(t: float) -> void:
 
 
 func _apply_hit(f: Fuzzy, impulse: Vector3) -> void:
-	f.take_damage(damage, impulse)
+	f.take_damage(damage, impulse, "swinging_log")

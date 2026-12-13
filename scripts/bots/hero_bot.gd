@@ -2,7 +2,8 @@ class_name HeroBot
 extends Node
 ## Hero bot (plan §2.9): walks the main path on the navmesh toward the Throne Room,
 ## bonks eggs in range, fights monsters that get close, opens chests on the way.
-## Lets one developer test the Boss alone. Revive behaviour arrives with Phase 6.
+## Lets one developer test the Boss alone. Revives downed teammates, pushes the
+## Throne Gate with the others, uses its Gizmo, and fights the Boss in the Throne Room.
 
 const REPATH := 0.5
 
@@ -26,14 +27,32 @@ func _physics_process(delta: float) -> void:
 		return
 	f.input.aim_yaw = 0.0
 	f.input.sprint = false
+	f.input.grab_held = false
 	var lvl := main.level as DungeonLevel if main else null
 	if lvl == null or Game.state in [&"CROWNING", &"BOSS_PREP", &"LOBBY"] or f.state == Fuzzy.State.CARRIED:
 		f.input.move = Vector2.ZERO
 		return
-	if f.state == Fuzzy.State.TUMBLE or f.state == Fuzzy.State.GETUP:
+	if f.state == Fuzzy.State.TUMBLE or f.state == Fuzzy.State.GETUP or f.state == Fuzzy.State.DOWNED:
+		f.input.move = Vector2.ZERO
 		return
-	# 1. eggs and monsters close by: go hit them
-	var threat := _nearest_threat(f, 6.0)
+	var ghost := f.state == Fuzzy.State.GHOST
+	if ghost and _ghost_duties(f):
+		return
+	# 0. a downed teammate nearby: stand next to them and hold Grab
+	var downed := null if ghost else _nearest_downed(f, 10.0)
+	if downed:
+		var d := _flat(downed.global_position - f.global_position)
+		if d.length() > Game.rules.revive_range * 0.6:
+			_steer(f, d)
+		else:
+			f.input.move = Vector2.ZERO
+			f.input.grab_held = true
+		return
+	# Gizmos: Cork an egg about to hatch, Lantern when entering a new room
+	if not ghost and f.gizmo_id != "":
+		_use_gizmo(f, lvl)
+	# 1. eggs and monsters close by (and the Boss in person): go hit them
+	var threat: Node3D = null if ghost else _nearest_threat(f, 30.0 if Game.state == &"THRONE" else 6.0)
 	if threat:
 		var d := _flat(threat.global_position - f.global_position)
 		_steer(f, d)
@@ -43,7 +62,7 @@ func _physics_process(delta: float) -> void:
 		return
 	# 2. a closed chest within a few metres
 	for c in get_tree().get_nodes_in_group(WeaponChest.INTERACT_GROUP):
-		if c is WeaponChest and not c.opened and f.global_position.distance_to(c.global_position) < 4.0:
+		if not ghost and c is WeaponChest and not c.opened and f.global_position.distance_to(c.global_position) < 4.0:
 			var d := _flat(c.global_position - f.global_position)
 			_steer(f, d)
 			if d.length() < 1.6:
@@ -52,6 +71,8 @@ func _physics_process(delta: float) -> void:
 			return
 	# 3. weapon lying around
 	for p in get_tree().get_nodes_in_group(Pickup.INTERACT_GROUP):
+		if ghost or (p is Pickup and (p as Pickup).kind == "gizmo" and f.gizmo_id != ""):
+			continue
 		if f.global_position.distance_to(p.global_position) < 4.0:
 			var d := _flat(p.global_position - f.global_position)
 			_steer(f, d)
@@ -104,7 +125,68 @@ func _nearest_threat(f: Fuzzy, radius: float) -> Node3D:
 			if d < best_d:
 				best_d = d
 				best = n
+	if main:
+		var boss := RunRules.boss_form(main)
+		if boss and boss.global_position.distance_to(f.global_position) < radius:
+			return boss
 	return best
+
+
+## Ghost: heal a hurt teammate if there's energy, else go grab orbs nearby.
+func _ghost_duties(f: Fuzzy) -> bool:
+	if f.ghost_energy >= Game.rules.ghost_heal_cost:
+		var t := f.heal_target()
+		if t:
+			_face(f, _flat(t.global_position - f.global_position))
+			f.input.move = Vector2.ZERO
+			f.input.bonk = true
+			return true
+	var best: Node3D = null
+	var best_d := 12.0
+	for o in get_tree().get_nodes_in_group(Pickup.ORB_GROUP):
+		var d := (o as Node3D).global_position.distance_to(f.global_position)
+		if d < best_d:
+			best_d = d
+			best = o
+	if best and f.ghost_energy < Game.rules.ghost_energy_max:
+		_steer(f, _flat(best.global_position - f.global_position))
+		return true
+	return false
+
+
+func _nearest_downed(f: Fuzzy, radius: float) -> Fuzzy:
+	if main == null:
+		return null
+	var best: Fuzzy = null
+	var best_d := radius
+	for h in RunRules.heroes(main):
+		if h != f and h.state == Fuzzy.State.DOWNED:
+			var d := h.global_position.distance_to(f.global_position)
+			if d < best_d:
+				best_d = d
+				best = h
+	return best
+
+
+var _lantern_room := -1
+
+
+func _use_gizmo(f: Fuzzy, lvl: DungeonLevel) -> void:
+	var def := Tuning.gizmo_def(f.gizmo_id)
+	if def == null:
+		return
+	match def.effect:
+		GizmoDef.Effect.CORK:
+			for e in get_tree().get_nodes_in_group(&"eggs"):
+				var egg := e as Egg
+				if egg.hatch_frac > 0.6 and not egg.corked and egg.global_position.distance_to(f.global_position + f.forward() * 0.8) < def.radius:
+					f.input.use_gizmo = true
+					return
+		GizmoDef.Effect.LANTERN:
+			var r := lvl.room_at(f.global_position)
+			if r and r.main_path_index > 0 and r.index != _lantern_room and r.main_path_index % 2 == 0:
+				_lantern_room = r.index
+				f.input.use_gizmo = true
 
 
 func _steer(f: Fuzzy, world_dir: Vector3) -> void:

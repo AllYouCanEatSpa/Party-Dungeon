@@ -177,7 +177,7 @@ func hit_once(f: Fuzzy, impulse: Vector3) -> void:
 	if _hit_this_activation.has(f):
 		return
 	_hit_this_activation[f] = true
-	f.take_damage(def.damage, impulse)
+	f.take_damage(def.damage, impulse, def.id)
 	Events.trap_hit.emit(self, f)
 
 

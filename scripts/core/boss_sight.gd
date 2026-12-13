@@ -31,9 +31,10 @@ func _on_noise(f: Node, loudness: float) -> void:
 
 func _process(delta: float) -> void:
 	_now += delta
-	if Game.local_is_boss():
+	# In the Throne Room the Boss is down there in person and sees everything.
+	if Game.local_is_boss() and Game.state in [&"BOSS_PREP", &"RUN"]:
 		_update_boss_view(delta)
-	if not multiplayer.is_server() or not (Game.state == &"RUN" or Game.state == &"THRONE"):
+	if not multiplayer.is_server() or Game.state != &"RUN":
 		return
 	_t -= delta
 	if _t > 0.0:
