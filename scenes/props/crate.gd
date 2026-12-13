@@ -28,7 +28,7 @@ func _ready() -> void:
 	var m := BoxMesh.new()
 	m.size = Vector3.ONE * size
 	mi.mesh = m
-	mi.material_override = GrayBox.material(GrayBox.PROP)
+	mi.material_override = Surfaces.material("planks", Color(0.95, 0.75, 0.5), false, size)
 	add_child(mi)
 	net_pos = position
 	net_rot = rotation
