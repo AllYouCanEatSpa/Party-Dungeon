@@ -322,5 +322,5 @@ func host_loudness(peer: int, level: float) -> void:
 		return
 	var main := GameMain.find(get_tree())
 	var f: Fuzzy = main.players.get_node_or_null(str(peer)) as Fuzzy if main else null
-	if f and not Game.is_boss(peer):
+	if f and not Game.is_boss(peer) and f.hush_t <= 0.0:
 		Events.fuzzy_noise.emit(f, clampf(level * Game.rules.voice_noise_scale, 0.0, 1.0))

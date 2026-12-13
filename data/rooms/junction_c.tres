@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RoomDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/dungeon/rooms/junction_c.tscn" id="1_o2ukh"]
+[ext_resource type="Script" path="res://scripts/resources/room_def.gd" id="2_n3fst"]
+
+[resource]
+script = ExtResource("2_n3fst")
+id = "junction_c"
+scene = ExtResource("1_o2ukh")
+tags = PackedStringArray("junction")
+size_cells = Vector2i(4, 4)
+door_positions = PackedVector3Array(-2, 0, -8, 8, 0, 2, 2, 0, 8, -8, 0, -2)
+door_dirs = PackedInt32Array(0, 1, 2, 3)
+socket_positions = PackedVector3Array(-6, 0, -6, -6, 0, -2, -6, 0, 2, -6, 0, 6, -2, 0, -6, -2, 0, -2, -2, 0, 2, -2, 0, 6, 2, 0, -6, 2, 0, -2, 2, 0, 2, 2, 0, 6, 6, 0, -6, 6, 0, -2, 6, 0, 2, 6, 0, 6)
+socket_kinds = PackedStringArray("floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor")
+socket_yaws = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+loot_positions = PackedVector3Array()
+chest_positions = PackedVector3Array(6.6, 0, -6.6)
+trap_budget = 2

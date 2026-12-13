@@ -9,6 +9,7 @@ extends Node
 var main: Node
 var _t := 0.0
 var _egg_t := 4.0
+var _picked := false
 
 
 func _ready() -> void:
@@ -16,6 +17,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if Game.state == &"BOSS_PREP" and Game.local_is_boss() and Game.boss_perk == "" and not _picked:
+		_picked = true
+		Game.pick_perk(randi() % 3)
 	if main == null or not Game.local_is_boss() or not (Game.state in [&"RUN", &"THRONE"]):
 		return
 	var lvl := main.level as DungeonLevel

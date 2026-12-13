@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RoomDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/dungeon/rooms/puzzle_room_c.tscn" id="1_3x4wi"]
+[ext_resource type="Script" path="res://scripts/resources/room_def.gd" id="2_pf86w"]
+
+[resource]
+script = ExtResource("2_pf86w")
+id = "puzzle_room_c"
+scene = ExtResource("1_3x4wi")
+tags = PackedStringArray("puzzle")
+size_cells = Vector2i(4, 3)
+door_positions = PackedVector3Array(2, 0, -6, -2, 0, 6)
+door_dirs = PackedInt32Array(0, 2)
+socket_positions = PackedVector3Array(-6, 0, -4, -6, 0, 0, -6, 0, 4, -2, 0, -4, -2, 0, 0, -2, 0, 4, 2, 0, -4, 2, 0, 0, 2, 0, 4, 6, 0, -4, 6, 0, 0, 6, 0, 4)
+socket_kinds = PackedStringArray("floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor")
+socket_yaws = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+loot_positions = PackedVector3Array()
+chest_positions = PackedVector3Array()

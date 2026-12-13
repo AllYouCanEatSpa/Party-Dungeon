@@ -31,8 +31,11 @@ func test_egg_supply_split() -> void:
 	for k in s:
 		total += s[k]
 	check_eq(total, 10)
-	check_eq(s["biter_egg"], 6)
-	check_eq(s["brute_egg"], 4)
+	check(s["biter_egg"] > s["brute_egg"], "biters are the most common egg")
+	check(s["golden_egg"] <= 1, "golden eggs are rare")
+	var two := BossEggs.split_supply(10, [Tuning.egg_def("biter_egg"), Tuning.egg_def("brute_egg")])
+	check_eq(two["biter_egg"], 6)
+	check_eq(two["brute_egg"], 4)
 
 
 func test_egg_drop_rules() -> void:

@@ -143,7 +143,7 @@ func _process(delta: float) -> void:
 	var w := fuzzy.weapon()
 	_weapon.text = "%s (%d)" % [w.display_name, fuzzy.weapon_uses] if w else "Bare paws"
 	var g := Tuning.gizmo_def(fuzzy.gizmo_id)
-	_gizmo.text = "[F] %s x%d" % [g.display_name, fuzzy.gizmo_uses] if g else ""
+	_gizmo.text = "[F] %s x%d: %s" % [g.display_name, fuzzy.gizmo_uses, g.hint()] if g else ""
 	_update_hint()
 	_update_throne()
 

@@ -20,6 +20,10 @@ extends Resource
 @export var damage: int = 1
 @export var knockback: float = 5.0
 @export var lift: float = 3.0
+## Spitters: lob globs from range instead of biting, and back off when crowded
+@export var ranged: bool = false
+@export var spit_speed: float = 11.0
+@export var keep_away: float = 0.0
 @export_group("Stagger")
 @export var stagger_time: float = 0.6
 @export var knockback_taken_mult: float = 1.0

@@ -314,12 +314,27 @@ func _spawn_gizmo_rack() -> void:
 		ids.append(def.id)
 	if ids.is_empty():
 		return
+	ids = rack_order(ids, Game.session_seed)
 	var start := dl.start_room()
 	var n := Game.hero_ids().size()
 	for i in n:
 		var x := (i - (n - 1) / 2.0) * 1.2
 		var pos := start.global_transform * Vector3(x, 0.3, -start.size.z * 0.5 + 1.6)
 		spawn_pickup({"kind": "gizmo", "gizmo": ids[i % ids.size()], "pos": pos})
+
+
+## Seeded shuffle so each match offers a different spread of gizmos (all distinct when
+## there are enough to go round).
+static func rack_order(ids: Array, seed_value: int) -> Array:
+	var out := ids.duplicate()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("rack:%d" % seed_value)
+	for i in range(out.size() - 1, 0, -1):
+		var j := rng.randi_range(0, i)
+		var tmp: Variant = out[i]
+		out[i] = out[j]
+		out[j] = tmp
+	return out
 
 
 ## Host: energy orbs (only ghosts see them) scattered through the main path rooms.

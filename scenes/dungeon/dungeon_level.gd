@@ -16,6 +16,8 @@ var traps: Array[Trap] = []
 var gate: ThroneGate
 ## Throne Room traps the Boss fires from the radial menu
 var arena_traps: Array[Trap] = []
+var puzzles: Array[Puzzle] = []
+var theme: Dictionary = {}
 var _barriers: Array[Node] = []
 var _decor: Node3D
 var nav_region: NavigationRegion3D
@@ -72,6 +74,7 @@ func build() -> void:
 		add_child(trap)
 		traps.append(trap)
 	_build_arena_traps()
+	_build_puzzles()
 	for r in rooms:
 		if r.room_id == "throne_gate":
 			gate = ThroneGate.new()
@@ -79,6 +82,8 @@ func build() -> void:
 			gate.width = r.size.x - 1.0
 			gate.transform = r.global_transform
 			add_child(gate)
+	theme = DungeonTheme.for_seed(seed)
+	DungeonTheme.apply(self, theme)
 	_bake_navigation()
 	built.emit(layout)
 
@@ -149,6 +154,19 @@ func _build_arena_traps() -> void:
 		add_child(trap)
 		traps.append(trap)
 		arena_traps.append(trap)
+
+
+func _build_puzzles() -> void:
+	for r in rooms:
+		if r.has_node("Puzzle"):
+			var p := Puzzle.new()
+			p.name = "Puzzle_%d" % r.index
+			p.room = r
+			p.heroes = heroes
+			p.kind = Puzzle.kind_for(seed, r.index)
+			p.transform = r.transform
+			add_child(p)
+			puzzles.append(p)
 
 
 func campfire_room() -> DungeonRoom:

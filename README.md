@@ -58,6 +58,10 @@ Host, pick **Match** in the lobby, choose a crown mode (rotate, random, voluntee
 
 Heroes bonk eggs to smash them (Brute eggs take three hits), or grab and throw them. Monsters drop coins. Spend coins at the **Wandering Shop**, the biomechanical beast that follows the group with Hexa the witch on its back: walk up and press grab. It sells tier 1 weapons (Sword, Dagger, Bow) and tier 2 weapons (Heavy Crossbow, Repeater Crossbow). Tier 3 weapons are only in chests around the dungeon (press grab at a chest): lock-on **Rocket Pods** on your shoulder (a red reticle shows the lock), the **Machine Gun** and **Minigun** (hold Bonk to keep firing) and the **Shotgun**. Ranged weapons fire with Bonk, gently auto-aim at whatever is straight ahead, fly through teammates, and run out of ammo. Rocket blasts hurt monsters, eggs and the Boss, and just shove Heroes. Rooms also spawn monsters on their own ahead of the group.
 
+**Boss Perks**: during Boss Prep the Boss is offered three perks (keys 7, 8, 9): faster traps, longer trap sight, extra eggs, a Golden Egg, extra hearts in the Throne Room, or more Doom Clock. No pick means a random one.
+
+**More trouble**: Arrow Walls shoot down a lane, Slime Spill slows, Bounce Pads fling, and Cage Drops trap Heroes until someone bonks the cage four times. Spitter eggs hatch ranged Spitters; the rare Golden Egg hatches a big Chonk but bursts into coins if smashed. Puzzle rooms hold a locked vault: pull two levers together, stand on every pressure plate, balance the scale, or climb to the high ledge. Each dungeon gets a look from its seed (The Old Keep, Frost Caverns or Mushroom Hollow).
+
 Heroes are only visible to the Boss near ready traps or while making noise (sprinting, jumping, bonking, throwing). Where the Boss is looking, Heroes see a ghostly eye.
 
 ### Friends, voice and looks
@@ -71,7 +75,7 @@ Heroes are only visible to the Boss near ready traps or while making noise (spri
 ### The Run, the Throne Room and Results
 
 - **Doom Clock** (top centre): 10 to 13 minutes depending on the number of Heroes. If it hits zero, the Boss wins.
-- **Gizmo rack** in the Start room: one Gizmo per Hero. **Cork** (F) freezes an egg's hatch timer. **Lantern** (F) lights up nearby eggs and monsters for the team.
+- **Gizmo rack** in the Start room: one Gizmo per Hero, a different spread each match. Use with F. **Cork** freezes an egg's hatch timer. **Lantern** lights up nearby eggs and monsters for the team. **Brolly** blocks spit from the front and slows your fall. **Pogo** gives super jumps. **Hush Hat** makes you silent to the Boss. **Smoke Puff** drops a cloud the Boss can't see into.
 - **Ping** with Q or the middle mouse button.
 - **Downed** at 0 hearts. A teammate revives you by holding grab next to you. If nobody comes before the bleed-out timer ends, you become a **ghost**.
 - **Ghosts** can't use items. They float around collecting glowing energy orbs that only ghosts can see. Bonk casts a healing spell: one heart on the hurt teammate in front of you, for 2 energy. The Campfire brings ghosts back once a living Hero reaches it.
@@ -99,6 +103,7 @@ godot --headless --fixed-fps 60 --path . res://tests/test_runner.tscn -- --filte
 | `tools/net_smoke.sh [N] [throw\|dungeon\|match\|eggs\|full]` | N-instance headless network test on localhost (grab/throw/bonk, dungeon layout hashes, a Phase 4 match round trip, eggs/monsters/coins/shop/chests, or `full`: a whole match with bots, revive, ghost heal, Campfire, Throne Gate, Throne Room, Results and a rematch; `voice`: Boss PA, a loud Hero heard in 3D and spotted by the Boss) |
 | `tools/build_room_kit.gd` | Rebuilds the gray-box room scenes and their `RoomDef`s from `RoomKit.SPECS` |
 | `tools/setup_input_map.gd` | Rewrites the input map in `project.godot` from one readable table |
+| `tools/analyze_logs.gd` | Reads `user://match_logs/` and prints win rates per Hero count with tuning hints: `godot --headless --path . --script res://tools/analyze_logs.gd` |
 | `tools/generate_data.gd` | Writes default tuning `.tres` files into `data/` (never overwrites unless `--force`) |
 
 ## Tuning

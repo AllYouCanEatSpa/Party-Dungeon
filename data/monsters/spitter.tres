@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="MonsterDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/monster_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "spitter"
+display_name = "Spitter"
+hp = 2
+speed = 3.6
+radius = 0.32
+height = 0.8
+color = Color(0.6, 0.9, 0.3, 1)
+aggro_range = 11.0
+give_up_range = 18.0
+sight_radius = 5.0
+attack_range = 9.0
+attack_windup = 0.6
+attack_cooldown = 2.2
+damage = 1
+knockback = 4.0
+lift = 3.0
+ranged = true
+spit_speed = 11.0
+keep_away = 4.0
+stagger_time = 0.6
+knockback_taken_mult = 1.0
+coins_min = 1
+coins_max = 3

@@ -10,9 +10,14 @@ var _wipe_t := 0.0
 
 
 func enter(d: Dictionary) -> void:
+	game.ensure_perk()
 	if not d.has("doom"):
 		game.doom_left = game.doom_seconds()
 	game.run_started.emit()
+	var main := GameMain.find(game.get_tree())
+	if main and main.level is DungeonLevel and not (main.level as DungeonLevel).theme.is_empty():
+		var th: Dictionary = (main.level as DungeonLevel).theme
+		Events.banner.emit(str(th.name).to_upper(), th.banner, 2.0)
 
 
 func update(delta: float) -> void:
