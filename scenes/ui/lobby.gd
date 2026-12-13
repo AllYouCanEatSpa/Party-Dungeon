@@ -39,6 +39,12 @@ func _ready() -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 44)
 	col.add_child(title)
+	var version := Label.new()
+	version.name = "Version"
+	version.text = "v%s" % ProjectSettings.get_setting("application/config/version", "dev")
+	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	version.modulate = Color(1, 1, 1, 0.5)
+	col.add_child(version)
 
 	_name_edit = LineEdit.new()
 	_name_edit.placeholder_text = "Your name"
@@ -120,6 +126,11 @@ func _ready() -> void:
 	solo.text = "Playground (solo)"
 	solo.pressed.connect(func(): Game.start_session("playground"))
 	_menu.add_child(solo)
+	var settings_btn := Button.new()
+	settings_btn.name = "SettingsButton"
+	settings_btn.text = "Settings"
+	settings_btn.pressed.connect(func(): add_child(SettingsMenu.new()))
+	_menu.add_child(settings_btn)
 	var solo_dungeon := Button.new()
 	solo_dungeon.text = "Explore a dungeon (solo)"
 	solo_dungeon.pressed.connect(func(): Game.start_session("dungeon"))

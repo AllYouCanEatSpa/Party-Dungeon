@@ -40,7 +40,7 @@ func _ready() -> void:
 
 
 func shake(amount: float) -> void:
-	_shake = maxf(_shake, amount)
+	_shake = maxf(_shake, amount * Settings.shake_mult())
 
 
 func set_target(t: Node3D) -> void:
@@ -54,8 +54,9 @@ func set_target(t: Node3D) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED and not frozen:
-		yaw -= event.relative.x * mouse_sensitivity
-		pitch = clampf(pitch - event.relative.y * mouse_sensitivity, min_pitch, max_pitch)
+		var sens := mouse_sensitivity * Settings.mouse_mult()
+		yaw -= event.relative.x * sens
+		pitch = clampf(pitch - event.relative.y * sens * (-1.0 if Settings.invert_y() else 1.0), min_pitch, max_pitch)
 	elif event is InputEventMouseButton and event.pressed and Input.get_mouse_mode() != Input.MOUSE_MODE_CAPTURED:
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 		get_viewport().set_input_as_handled()

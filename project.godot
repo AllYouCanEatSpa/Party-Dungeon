@@ -11,6 +11,7 @@ config_version=5
 [application]
 
 config/name="Party Dungeon"
+config/version="0.11.0"
 config/description="1-vs-many party dungeon crawler. One friend is crowned Boss, everyone else runs the dungeon."
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
@@ -27,6 +28,7 @@ Net="*res://scripts/autoload/net.gd"
 Game="*res://scripts/autoload/game.gd"
 Voice="*res://scripts/autoload/voice.gd"
 Sfx="*res://scripts/autoload/sfx.gd"
+Settings="*res://scripts/autoload/settings.gd"
 
 [input]
 
@@ -248,3 +250,7 @@ debug_regenerate={
 [physics]
 
 3d/physics_engine="Jolt Physics"
+
+[editor]
+
+export/convert_text_resources_to_binary=false

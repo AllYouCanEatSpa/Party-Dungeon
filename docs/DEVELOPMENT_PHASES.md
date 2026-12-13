@@ -361,6 +361,8 @@ Built between Phase 6 and Phase 7.
 
 **Done when:** it's on Steam.
 
+**Built (PR 13):** settings and the settings menu, pause menu with Leave, host and Boss leaving handled, Windows and Linux export presets, `tools/release.sh` (local, with an exported-pack smoke boot), a disabled tag-build workflow stub in `ci/` (no Actions minutes), version 0.11.0. The Steam page, trailer, playtests and launch need Kyle: see [RELEASE.md](RELEASE.md).
+
 ---
 
 ## 4. Milestones

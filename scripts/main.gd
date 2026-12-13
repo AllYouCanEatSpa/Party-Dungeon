@@ -25,6 +25,7 @@ var hero_camera: HeroCamera
 var ui: CanvasLayer
 var hero_hud: HeroHUD
 var lobby: LobbyUI
+var pause_menu: PauseMenu
 var level: Node3D
 var overseer: OverseerCamera
 var gaze: Gaze
@@ -111,6 +112,7 @@ func _ready() -> void:
 	overlay.main = self
 	_add(ui, overlay, "DebugOverlay")
 	lobby = _add(ui, LobbyUI.new(), "Lobby")
+	pause_menu = _add(ui, PauseMenu.new(), "Pause")
 
 	Game.session_started.connect(_on_session_started)
 	Game.session_ended.connect(_on_session_ended)

@@ -1271,9 +1271,9 @@ func _animate_body(delta: float) -> void:
 	# hurt flash, plus blink while invulnerable
 	_flash = maxf(_flash - delta * 4.0, 0.0)
 	if _body_mat:
-		_body_mat.emission = Color(1, 0.2, 0.2) * _flash
+		_body_mat.emission = Color(1, 0.2, 0.2) * _flash * (1.0 if Settings.flashing() else 0.35)
 	if body_mesh:
-		body_mesh.visible = state == State.GHOST or _invuln <= 0.0 or int(Time.get_ticks_msec() / 80) % 2 == 0
+		body_mesh.visible = state == State.GHOST or _invuln <= 0.0 or not Settings.flashing() or int(Time.get_ticks_msec() / 80) % 2 == 0
 
 
 ## Procedural pose: lean into running, waddle side to side, wiggle while dancing.
