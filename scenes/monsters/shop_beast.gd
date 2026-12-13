@@ -13,6 +13,7 @@ var net_pos := Vector3.ZERO
 var net_rot_y := 0.0
 var _legs: Array[Node3D] = []
 var _rider: Node3D
+var look: ShopLook
 var _t := 0.0
 var _repath := 0.0
 var agent: NavigationAgent3D
@@ -47,118 +48,31 @@ func _fade_near_camera() -> void:
 	var done := {}
 	for mi in find_children("*", "MeshInstance3D", true, false):
 		var m := (mi as MeshInstance3D).material_override as BaseMaterial3D
-		if m == null or done.has(m):
+		if m == null:
 			continue
-		done[m] = true
-		m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
-		m.distance_fade_min_distance = 1.0
-		m.distance_fade_max_distance = 2.6
+		# materials come from Art's shared cache, so fade private copies
+		if not done.has(m):
+			var copy := m.duplicate() as BaseMaterial3D
+			copy.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+			copy.distance_fade_min_distance = 1.0
+			copy.distance_fade_max_distance = 2.6
+			done[m] = copy
+		(mi as MeshInstance3D).material_override = done[m]
 
 
 func _build_body() -> void:
-	var metal := StandardMaterial3D.new()
-	metal.albedo_color = Color(0.42, 0.45, 0.5)
-	metal.metallic = 0.8
-	metal.roughness = 0.35
-	var glow := StandardMaterial3D.new()
-	glow.albedo_color = Color(0.3, 1.0, 0.8)
-	glow.emission_enabled = true
-	glow.emission = Color(0.2, 0.9, 0.7)
-	var hide := StandardMaterial3D.new()
-	hide.albedo_color = Color(0.45, 0.3, 0.35)
-	# body: fleshy core with metal plating and glowing tubes
-	var body := _mesh(BoxMesh.new(), hide, Vector3(0, 1.6, 0))
-	(body.mesh as BoxMesh).size = Vector3(1.6, 1.1, 2.4)
-	var plate := _mesh(BoxMesh.new(), metal, Vector3(0, 2.2, 0))
-	(plate.mesh as BoxMesh).size = Vector3(1.7, 0.2, 2.0)
-	for side in [-1.0, 1.0]:
-		var tube := _mesh(CylinderMesh.new(), glow, Vector3(side * 0.85, 1.6, 0))
-		(tube.mesh as CylinderMesh).top_radius = 0.08
-		(tube.mesh as CylinderMesh).bottom_radius = 0.08
-		(tube.mesh as CylinderMesh).height = 2.2
-		tube.rotation_degrees.x = 90
-	var head := _mesh(BoxMesh.new(), metal, Vector3(0, 1.9, -1.5))
-	(head.mesh as BoxMesh).size = Vector3(0.9, 0.7, 0.8)
-	for side in [-1.0, 1.0]:
-		var eye := _mesh(SphereMesh.new(), glow, Vector3(side * 0.25, 2.0, -1.92))
-		(eye.mesh as SphereMesh).radius = 0.1
-		(eye.mesh as SphereMesh).height = 0.2
-	for x in [-0.65, 0.65]:
-		for z in [-0.9, 0.9]:
-			var leg := Node3D.new()
-			leg.position = Vector3(x, 1.2, z)
-			add_child(leg)
-			var lm := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = 0.16
-			cm.bottom_radius = 0.1
-			cm.height = 1.2
-			lm.mesh = cm
-			lm.material_override = metal
-			lm.position.y = -0.6
-			leg.add_child(lm)
-			_legs.append(leg)
-	# the shopkeeper: a witch in a purple robe and pointy hat, riding on top
-	_rider = Node3D.new()
-	_rider.position = Vector3(0, 2.3, 0.2)
-	add_child(_rider)
-	var robe_mat := StandardMaterial3D.new()
-	robe_mat.albedo_color = Color(0.45, 0.2, 0.6)
-	var skin_mat := StandardMaterial3D.new()
-	skin_mat.albedo_color = Color(0.95, 0.8, 0.7)
-	var robe := MeshInstance3D.new()
-	var rm := CylinderMesh.new()
-	rm.top_radius = 0.18
-	rm.bottom_radius = 0.38
-	rm.height = 0.8
-	robe.mesh = rm
-	robe.material_override = robe_mat
-	robe.position.y = 0.4
-	_rider.add_child(robe)
-	var face := MeshInstance3D.new()
-	var fm := SphereMesh.new()
-	fm.radius = 0.2
-	fm.height = 0.4
-	face.mesh = fm
-	face.material_override = skin_mat
-	face.position.y = 0.98
-	_rider.add_child(face)
-	var hat := MeshInstance3D.new()
-	var hm := CylinderMesh.new()
-	hm.top_radius = 0.0
-	hm.bottom_radius = 0.24
-	hm.height = 0.55
-	hat.mesh = hm
-	hat.material_override = robe_mat
-	hat.position.y = 1.35
-	hat.rotation_degrees.x = -12
-	_rider.add_child(hat)
-	var brim := MeshInstance3D.new()
-	var bm := CylinderMesh.new()
-	bm.top_radius = 0.42
-	bm.bottom_radius = 0.42
-	bm.height = 0.03
-	brim.mesh = bm
-	brim.material_override = robe_mat
-	brim.position.y = 1.1
-	_rider.add_child(brim)
+	look = ShopLook.new()
+	look.build(self)
+	_legs = look.legs
+	_rider = look.rider
 	var sign := Label3D.new()
 	sign.text = "%s\n%s" % [def.display_name, "press grab to shop"]
 	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sign.font_size = 36
 	sign.pixel_size = 0.006
 	sign.outline_size = 10
-	sign.position.y = 4.2
+	sign.position.y = 5.0
 	add_child(sign)
-
-
-func _mesh(m: Mesh, mat: Material, pos: Vector3) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = m
-	mi.material_override = mat
-	mi.position = pos
-	add_child(mi)
-	return mi
 
 
 func _physics_process(delta: float) -> void:
@@ -197,9 +111,7 @@ func _physics_process(delta: float) -> void:
 
 func _animate(speed: float) -> void:
 	var k := clampf(speed / maxf(def.speed, 0.1), 0.0, 1.0)
-	for i in _legs.size():
-		_legs[i].rotation.x = sin(_t * 6.0 + (PI if i % 3 == 0 else 0.0)) * 0.5 * k
-	_rider.position.y = 2.3 + absf(sin(_t * 6.0)) * def.stride_bob * k
+	look.animate(_t, k, def.stride_bob)
 
 
 ## Middle of the living Heroes, or INF if there are none.
