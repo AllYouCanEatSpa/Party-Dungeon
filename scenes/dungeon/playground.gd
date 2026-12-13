@@ -42,8 +42,11 @@ func _ready() -> void:
 	bounce_pad.name = "BouncePad"
 	bounce_pad.position = Vector3(5, 0, 8)
 	add_child(bounce_pad)
+
+
+## Props are spawned by the host through Main's PropSpawner so they exist on every peer.
+func prop_spawns() -> Array:
+	var out: Array = []
 	for i in 6:
-		var crate := Crate.new()
-		crate.name = "Crate%d" % i
-		crate.position = Vector3(-6 + (i % 3) * 1.2, 0.5 + (i / 3) * 0.7, 9)
-		add_child(crate)
+		out.append({"name": "Crate%d" % i, "pos": Vector3(-6 + (i % 3) * 1.2, 0.5 + (i / 3) * 0.7, 9)})
+	return out

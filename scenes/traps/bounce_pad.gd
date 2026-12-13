@@ -38,6 +38,8 @@ func _physics_process(delta: float) -> void:
 		_recent[b] -= delta
 		if _recent[b] <= 0.0 or not is_instance_valid(b):
 			_recent.erase(b)
+	if not multiplayer.is_server():
+		return  # the host decides launches (plan §2.2)
 	for body in _area.get_overlapping_bodies():
 		if _recent.has(body):
 			continue
@@ -52,8 +54,13 @@ func _physics_process(delta: float) -> void:
 			(body as RigidBody3D).linear_velocity.y = launch_speed
 		else:
 			continue
-		_boing = 1.0
+		_play_boing.rpc()
 		launched.emit(body)
+
+
+@rpc("authority", "call_local", "unreliable")
+func _play_boing() -> void:
+	_boing = 1.0
 
 
 func _launch_fuzzy(f: Fuzzy, impulse: Vector3) -> void:

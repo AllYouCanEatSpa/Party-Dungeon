@@ -18,6 +18,25 @@ Open the folder in Godot and press **F5**, or from a terminal:
 godot --path .
 ```
 
+## Multiplayer testing on one machine
+
+Every window can auto-join with a role using flags after `--`:
+
+| Flag | Meaning |
+|---|---|
+| `--host` | Host a game on this instance |
+| `--join[=addr]` | Join a host (default 127.0.0.1) |
+| `--port=N` | Port (default 24680) |
+| `--name=X`, `--color=#hex` | Player name and fur color |
+| `--autoready` | Ready up as soon as you're in the lobby |
+| `--solo` | Skip the menu and open the playground alone |
+| `--bot` | A simple bot drives this window's Fuzzy |
+| `--seed=N` | Dungeon seed (Phase 3) |
+
+In the editor use **Debug → Customize Run Instances**, set 3–6 instances, and give the first `--host --name=Host` and the rest `--join --autoready --name=P2` and so on.
+
+From a terminal, `tools/net_smoke.sh 6` starts 1 host and 5 clients headless, has one Fuzzy grab and throw another and bonk a third, then checks every client sees the same positions.
+
 ## Checks
 
 Everything runs locally. There are deliberately **no GitHub Actions workflows** in this repo.
@@ -33,6 +52,7 @@ godot --headless --fixed-fps 60 --path . res://tests/test_runner.tscn -- --filte
 | Script | What it does |
 |---|---|
 | `tools/check.sh` | Local CI: import, tests, smoke-boot |
+| `tools/net_smoke.sh [N]` | N-instance headless network test on localhost |
 | `tools/setup_input_map.gd` | Rewrites the input map in `project.godot` from one readable table |
 | `tools/generate_data.gd` | Writes default tuning `.tres` files into `data/` (never overwrites unless `--force`) |
 
