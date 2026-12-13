@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RoomDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/dungeon/rooms/corridor.tscn" id="1_nlfkr"]
+[ext_resource type="Script" path="res://scripts/resources/room_def.gd" id="2_cvse4"]
+
+[resource]
+script = ExtResource("2_cvse4")
+id = "corridor"
+scene = ExtResource("1_nlfkr")
+tags = PackedStringArray("corridor")
+weight = 3.0
+size_cells = Vector2i(1, 3)
+door_positions = PackedVector3Array(0, 0, -6, 0, 0, 6)
+door_dirs = PackedInt32Array(0, 2)
+socket_positions = PackedVector3Array(0, 0, -4, 0, 0, 0, 0, 0, 4, 0, 0, -4, 0, 0, 0, 0, 0, 4)
+socket_kinds = PackedStringArray("floor", "floor", "floor", "swing", "swing", "swing")
+socket_yaws = PackedFloat32Array(0, 0, 0, 0, 0, 0)
+loot_positions = PackedVector3Array()
+chest_positions = PackedVector3Array()

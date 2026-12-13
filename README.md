@@ -31,7 +31,9 @@ Every window can auto-join with a role using flags after `--`:
 | `--autoready` | Ready up as soon as you're in the lobby |
 | `--solo` | Skip the menu and open the playground alone |
 | `--bot` | A simple bot drives this window's Fuzzy |
-| `--seed=N` | Dungeon seed (Phase 3) |
+| `--seed=N` | Dungeon seed |
+| `--level=dungeon` | With `--solo`, open a generated dungeon instead of the playground |
+| `--debug` | Show the debug overlay from the start (F3 toggles it) |
 
 In the editor use **Debug → Customize Run Instances**, set 3–6 instances, and give the first `--host --name=Host` and the rest `--join --autoready --name=P2` and so on.
 
@@ -52,7 +54,8 @@ godot --headless --fixed-fps 60 --path . res://tests/test_runner.tscn -- --filte
 | Script | What it does |
 |---|---|
 | `tools/check.sh` | Local CI: import, tests, smoke-boot |
-| `tools/net_smoke.sh [N]` | N-instance headless network test on localhost |
+| `tools/net_smoke.sh [N] [throw\|dungeon]` | N-instance headless network test on localhost (grab/throw/bonk, or dungeon layout hashes) |
+| `tools/build_room_kit.gd` | Rebuilds the gray-box room scenes and their `RoomDef`s from `RoomKit.SPECS` |
 | `tools/setup_input_map.gd` | Rewrites the input map in `project.godot` from one readable table |
 | `tools/generate_data.gd` | Writes default tuning `.tres` files into `data/` (never overwrites unless `--force`) |
 

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RoomDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/dungeon/rooms/treasure_nook.tscn" id="1_0enes"]
+[ext_resource type="Script" path="res://scripts/resources/room_def.gd" id="2_shos8"]
+
+[resource]
+script = ExtResource("2_shos8")
+id = "treasure_nook"
+scene = ExtResource("1_0enes")
+tags = PackedStringArray("nook")
+size_cells = Vector2i(2, 2)
+door_positions = PackedVector3Array(-2, 0, 4)
+door_dirs = PackedInt32Array(2)
+socket_positions = PackedVector3Array(-2, 0, -2, -2, 0, 2, 2, 0, -2, 2, 0, 2)
+socket_kinds = PackedStringArray("floor", "floor", "floor", "floor")
+socket_yaws = PackedFloat32Array(0, 0, 0, 0)
+loot_positions = PackedVector3Array(0, 0.5, -1, -1.5, 0.5, 0.5, 1.5, 0.5, 0.5)
+chest_positions = PackedVector3Array(0, 0, -2.7)

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RoomDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/dungeon/rooms/throne_gate.tscn" id="1_pq2yi"]
+[ext_resource type="Script" path="res://scripts/resources/room_def.gd" id="2_c8tn0"]
+
+[resource]
+script = ExtResource("2_c8tn0")
+id = "throne_gate"
+scene = ExtResource("1_pq2yi")
+tags = PackedStringArray("throne_gate")
+size_cells = Vector2i(3, 2)
+door_positions = PackedVector3Array(0, 0, -4, 0, 0, 4)
+door_dirs = PackedInt32Array(0, 2)
+socket_positions = PackedVector3Array(-4, 0, -2, -4, 0, 2, 0, 0, -2, 0, 0, 2, 4, 0, -2, 4, 0, 2)
+socket_kinds = PackedStringArray("floor", "floor", "floor", "floor", "floor", "floor")
+socket_yaws = PackedFloat32Array(0, 0, 0, 0, 0, 0)
+loot_positions = PackedVector3Array()
+chest_positions = PackedVector3Array()

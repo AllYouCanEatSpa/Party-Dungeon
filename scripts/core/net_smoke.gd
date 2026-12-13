@@ -30,6 +30,9 @@ func _run_host() -> void:
 	if Net.players.size() < want:
 		_finish(["only %d of %d players joined" % [Net.players.size(), want]])
 		return
+	if LaunchArgs.get_str("scenario") == "dungeon":
+		await _run_dungeon(want)
+		return
 	Game.start_session("playground", 1234)
 	await _wait(2.0)
 	var fz: Array = main.players.get_children()
@@ -44,6 +47,8 @@ func _run_host() -> void:
 	a.debug_command("teleport", [Vector3(0, 0.3, 10), 0.0])
 	b.debug_command("teleport", [Vector3(0, 0.3, 9.1), 0.0])
 	await _wait(1.0)
+	for f in fz:
+		print("NETSMOKE pre-grab %s at %s state %s" % [f.name, (f as Fuzzy).net_pos, Fuzzy.State.keys()[(f as Fuzzy).state]])
 	a.debug_command("grab")
 	await _wait(0.6)
 	if b.state != Fuzzy.State.CARRIED:
@@ -88,6 +93,25 @@ func _run_host() -> void:
 			if f and f.global_position.distance_to(seen[id]) > 0.75:
 				print("NETSMOKE mismatch %s host=%s peer=%s state=%s" % [id, f.global_position, seen[id], Fuzzy.State.keys()[f.state]])
 				_failures.append("peer %d sees %s off by %.2f m" % [peer, id, f.global_position.distance_to(seen[id])])
+	_finish(_failures)
+
+
+## Every peer builds the same dungeon from the seed and reports a matching hash;
+## every Fuzzy spawns in the Start room.
+func _run_dungeon(want: int) -> void:
+	for seed in [77, 4242]:
+		Game.start_session("dungeon", seed)
+		var deadline := Time.get_ticks_msec() + 15000
+		while Game.peer_layout_hashes.size() < want and Time.get_ticks_msec() < deadline:
+			await _wait(0.2)
+		print("NETSMOKE dungeon seed %d hashes %s" % [seed, str(Game.peer_layout_hashes)])
+		if not Game.layouts_verified():
+			_failures.append("seed %d: layout hashes differ or missing: %s" % [seed, str(Game.peer_layout_hashes)])
+		await _wait(1.5)
+		var lvl: DungeonLevel = main.level
+		for f in main.players.get_children():
+			if lvl.room_at((f as Node3D).global_position) != lvl.start_room():
+				_failures.append("seed %d: %s not in the Start room" % [seed, f.name])
 	_finish(_failures)
 
 

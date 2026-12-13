@@ -11,6 +11,7 @@ var _list: VBoxContainer
 var _ready_btn: Button
 var _start_btn: Button
 var _swatches: HBoxContainer
+var _level_pick: OptionButton
 
 
 func _ready() -> void:
@@ -77,6 +78,10 @@ func _ready() -> void:
 	solo.text = "Playground (solo)"
 	solo.pressed.connect(func(): Game.start_session("playground"))
 	_menu.add_child(solo)
+	var solo_dungeon := Button.new()
+	solo_dungeon.text = "Explore a dungeon (solo)"
+	solo_dungeon.pressed.connect(func(): Game.start_session("dungeon"))
+	_menu.add_child(solo_dungeon)
 
 	_lobby = VBoxContainer.new()
 	_lobby.visible = false
@@ -88,9 +93,14 @@ func _ready() -> void:
 	_ready_btn.text = "Ready"
 	_ready_btn.toggled.connect(func(on): Net.set_ready(on))
 	_lobby.add_child(_ready_btn)
+	_level_pick = OptionButton.new()
+	_level_pick.add_item("Playground")
+	_level_pick.add_item("Dungeon sandbox")
+	_level_pick.selected = 1
+	_lobby.add_child(_level_pick)
 	_start_btn = Button.new()
 	_start_btn.text = "Start"
-	_start_btn.pressed.connect(func(): Game.start_session("playground"))
+	_start_btn.pressed.connect(func(): Game.start_session("dungeon" if _level_pick.selected == 1 else "playground"))
 	_lobby.add_child(_start_btn)
 	var leave := Button.new()
 	leave.text = "Leave"
@@ -152,6 +162,7 @@ func _refresh() -> void:
 		_list.add_child(row)
 	_ready_btn.visible = not Net.is_host()
 	_start_btn.visible = Net.is_host()
+	_level_pick.visible = Net.is_host()
 	_start_btn.disabled = not Net.all_ready()
 	var n := Net.players.size()
 	_start_btn.text = "Start (%d players)" % n

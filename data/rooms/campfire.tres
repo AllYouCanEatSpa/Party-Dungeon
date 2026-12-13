@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RoomDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/dungeon/rooms/campfire.tscn" id="1_cufrh"]
+[ext_resource type="Script" path="res://scripts/resources/room_def.gd" id="2_q5xds"]
+
+[resource]
+script = ExtResource("2_q5xds")
+id = "campfire"
+scene = ExtResource("1_cufrh")
+tags = PackedStringArray("campfire")
+door_positions = PackedVector3Array(0, 0, -6, 0, 0, 6)
+door_dirs = PackedInt32Array(0, 2)
+socket_positions = PackedVector3Array()
+socket_kinds = PackedStringArray()
+socket_yaws = PackedFloat32Array()
+loot_positions = PackedVector3Array()
+chest_positions = PackedVector3Array(4.6, 0, -4.6)
+trap_budget = 0

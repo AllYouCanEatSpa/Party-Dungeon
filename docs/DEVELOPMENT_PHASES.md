@@ -1,8 +1,10 @@
 # Party Dungeon
 
-## Development Plan · v0.2
+## Development Plan · v0.3
 
 Companion to [GAME_DESIGN.md](GAME_DESIGN.md). Section numbers like "GDD §8" point there.
+
+**v0.3 changes:** the game is third person throughout (Heroes, and the Boss in the Throne Room; the Overseer view stays top-down). Added weapon chests, coins dropped by monsters, and naturally spawning monsters alongside the Boss's eggs.
 
 | | |
 |---|---|
@@ -73,11 +75,13 @@ Host-authoritative listen server: one player hosts, no dedicated server.
 |---|---|
 | `FuzzyStats` | Speeds, jump, hearts, revive and bleed-out times |
 | `TrapDef` | Telegraph time, cooldown, damage, knockback, sight radius |
-| `EggDef` / `MonsterDef` | Hatch time, HP, speed, attacks |
+| `EggDef` / `MonsterDef` | Hatch time, HP, speed, attacks, coin drops |
+| `WeaponDef` | Damage, reach, swing time, knockback, durability, chest weight |
+| `SpawnTable` | Natural monster spawns per zone: monster weights, interval, cap |
 | `GizmoDef` | Effect, duration, uses |
 | `BossPerkDef` | Modifier type and amount |
 | `RoomDef` | Room scene, tags, weight, zone |
-| `ScalingTable` | Per-Hero-count rooms, eggs, Boss health, clock (GDD §12) |
+| `ScalingTable` | Per-Hero-count rooms, branches, chests, eggs, natural spawn cap, Boss health, clock (GDD §12) |
 
 ### 2.5 Dungeon generation
 
@@ -86,7 +90,7 @@ Host-authoritative listen server: one player hosts, no dedicated server.
 3. **Main path:** Start → Zone 1 rooms → Campfire → Zone 2 rooms → Throne Gate → Throne Room. Rooms are picked from weighted pools by tag and attached at matching door sockets. Overlaps are checked with bounding-box math; on failure, back up and retry.
 4. **Branches:** from Junction rooms, add 1–3 room dead ends that finish in a Treasure Nook.
 5. Seal every unused doorway with a wall piece.
-6. **Populate:** assign trap types to sockets within each room's budget, then place loot.
+6. **Populate:** assign trap types to sockets within each room's budget, then place loot and weapon chests (one in every Treasure Nook, plus a few in other rooms).
 7. Bake the navigation mesh at runtime for monsters and bots.
 8. **Verify:** each client sends a hash of its layout to the host. A mismatch logs a desync error with the seed, which makes generator bugs easy to reproduce.
 
@@ -181,6 +185,7 @@ Sizes are rough side-project effort: **S** a weekend or two, **M** a few weeks, 
 
 - `CharacterBody3D` controller: walk, sprint with stamina, jump
 - Third-person camera with wall collision
+- Third-person camera only: no first-person mode anywhere in the game
 - Bonk with hitbox and knockback
 - Grab & Throw (props for now; teammates come in Phase 2)
 - 3 hearts, hurt flash, tumble and brief ragdoll on big hits, get-up shake
@@ -213,6 +218,7 @@ Sizes are rough side-project effort: **S** a weekend or two, **M** a few weeks, 
 - Gray-box room kit: Start, Corridor, Hall, Junction, Gauntlet, Puzzle Room, Treasure Nook, Campfire, Throne Gate, Throne Room (GDD §9)
 - Each room marks door sockets, trap sockets and egg zones with `Marker3D` / `Area3D` nodes
 - `RoomDef` Resources and weighted pools
+- Weapon chest spots in the room kit; the generator places chests
 - Generator as in §2.5: main path, branches, sealing, population, navmesh bake
 - Seed RPC and layout-hash verification
 - Debug overlay with seed and a regenerate key
@@ -246,10 +252,13 @@ Sizes are rough side-project effort: **S** a weekend or two, **M** a few weeks, 
 - Wobble and hatch timer; bonk to smash, Grab & Throw, Cork
 - Monster base: `NavigationAgent3D` plus a state machine (idle → chase → attack → stagger)
 - First 2 monsters: Biter and Brute
+- Natural spawns: rooms spawn monsters on their own from a `SpawnTable`, separate from the Boss's eggs and capped per Hero count
+- Monsters drop coins; Heroes pick them up (coins count toward Party Points until their use is decided)
+- Weapon chests open to give a weapon from `WeaponDef` weights; a weapon replaces the Bonk while it lasts
 - Spawned and synced through `MultiplayerSpawner`
 - Hero bots and Boss bot (§2.9)
 
-**Done when:** the Boss drops an egg behind the group, someone yells, and the Heroes either smash it in time or fight what hatches.
+**Done when:** the Boss drops an egg behind the group, someone yells, and the Heroes either smash it in time or fight what hatches with the weapon they just pulled from a chest.
 
 ### Phase 6 — Match Loop: First Playable 🎯 · M
 
@@ -303,6 +312,7 @@ Sizes are rough side-project effort: **S** a weekend or two, **M** a few weeks, 
 - Remaining traps: Arrow Wall, Slime Spill, Bounce Pad, Cage Drop
 - Spitter and Golden Egg / Chonk
 - Remaining Gizmos: Brolly, Pogo, Hush Hat, Smoke Puff
+- More weapons, and tuning chest and coin numbers
 - Boss Perks
 - All co-op puzzle types: Two-Fuzzy Lever, Pressure Plates, Scale Bridge, High Ledge
 - 3+ variants per room type, then a second dungeon theme

@@ -30,6 +30,9 @@ func _ready() -> void:
 	hero_camera = _add(self, HeroCamera.new(), "HeroCamera")
 	ui = _add(self, CanvasLayer.new(), "UI")
 	hero_hud = _add(ui, HeroHUD.new(), "HeroHUD")
+	var overlay := DebugOverlay.new()
+	overlay.main = self
+	_add(ui, overlay, "DebugOverlay")
 	lobby = _add(ui, LobbyUI.new(), "Lobby")
 
 	Game.session_started.connect(_on_session_started)
@@ -62,7 +65,7 @@ func _apply_launch_args() -> void:
 		if LaunchArgs.has("autoready"):
 			Net.connection_succeeded.connect(func(): Net.set_ready(true), CONNECT_ONE_SHOT)
 	elif LaunchArgs.has("solo"):
-		Game.start_session.call_deferred("playground")
+		Game.start_session.call_deferred(LaunchArgs.get_str("level", "playground"))
 	if LaunchArgs.has("scenario"):
 		var smoke := NetSmoke.new()
 		smoke.main = self
@@ -71,21 +74,53 @@ func _apply_launch_args() -> void:
 
 # --- Sessions ---------------------------------------------------------------------
 
-func _on_session_started(level_name: String, _seed: int) -> void:
+func _on_session_started(level_name: String, seed_value: int) -> void:
 	lobby.visible = false
 	if level:
 		level.queue_free()
 	match level_name:
+		"dungeon":
+			var d := DungeonLevel.new()
+			d.seed = seed_value
+			d.heroes = clampi(Net.players.size(), ScalingTable.MIN_HEROES, 5)
+			level = d
 		_:
 			level = Playground.new()
 	_add(dungeon, level, "Level")
+	if level is DungeonLevel:
+		Game.report_layout_hash((level as DungeonLevel).layout.layout_hash())
 	if multiplayer.is_server():
+		var k := 0
 		for id in Net.players:
-			spawn_player_for(id)
+			var existing := players.get_node_or_null(str(id)) as Fuzzy
+			if existing:
+				existing.debug_command("teleport", [_spawn_point_for(k), 0.0])
+			else:
+				spawn_player_for(id)
+			k += 1
+		for n in props.get_children():
+			n.queue_free()
 		if level.has_method("prop_spawns"):
 			for d in level.prop_spawns():
 				prop_spawner.spawn(d)
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+
+func _spawn_point_for(i: int) -> Vector3:
+	if level is DungeonLevel:
+		return (level as DungeonLevel).spawn_point(i)
+	return Playground.SPAWN + Vector3((i % 3 - 1) * 1.6, 0.3, (i / 3) * 1.6)
+
+
+func spawn_position() -> Vector3:
+	if level is DungeonLevel:
+		return (level as DungeonLevel).spawn_point(0)
+	return Playground.SPAWN
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("debug_regenerate") and multiplayer.is_server() and Game.level == "dungeon":
+		Game.start_session("dungeon", (Game.session_seed + 1) % 1000000)
 
 
 func _on_session_ended() -> void:
@@ -102,8 +137,7 @@ func _on_session_ended() -> void:
 func spawn_player_for(id: int) -> void:
 	if players.has_node(str(id)):
 		return
-	var i := players.get_child_count()
-	var pos := Playground.SPAWN + Vector3((i % 3 - 1) * 1.6, 0.3, (i / 3) * 1.6)
+	var pos := _spawn_point_for(players.get_child_count())
 	player_spawner.spawn({"id": id, "name": Net.player_name(id), "color": Net.player_color(id), "pos": pos})
 
 
@@ -168,11 +202,11 @@ func _physics_process(delta: float) -> void:
 				f.set_meta("downed_for", 0.0)
 				f.revive(f.stats.hearts)
 		if f.net_pos.y < -20:
-			f.debug_command("teleport", [Playground.SPAWN, 0.0])
+			f.debug_command("teleport", [spawn_position(), 0.0])
 	for n in props.get_children():
 		if (n as Node3D).global_position.y < -20:
 			(n as RigidBody3D).linear_velocity = Vector3.ZERO
-			(n as Node3D).global_position = Playground.SPAWN + Vector3(0, 2, 0)
+			(n as Node3D).global_position = spawn_position() + Vector3(0, 2, 0)
 
 
 func _add(parent: Node, node: Node, node_name: String) -> Node:
