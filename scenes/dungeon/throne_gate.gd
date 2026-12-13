@@ -62,7 +62,10 @@ func _cl_progress(p: float, n: int, need: int) -> void:
 	needed = need
 	if not multiplayer.is_server():
 		_body.position.y = progress * 0.4
-	Events.gate_progress.emit(p)
+	# only while someone pushes or it's mid-push: the host broadcasts every tick, and
+	# this used to flash "Push together! 0%" on everyone's HUD from the first second
+	if n > 0 or p > 0.0:
+		Events.gate_progress.emit(p)
 
 
 @rpc("authority", "call_local", "reliable")

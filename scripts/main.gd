@@ -59,7 +59,7 @@ func _ready() -> void:
 	pickups = _add(world, Node3D.new(), "Pickups")
 	_add(world, Fx.new(), "Fx")
 	_add(self, Music.new(), "Music")
-	get_window().theme = UiTheme.make()
+	UiTheme.install()  # before any UI is built; reaches Controls under CanvasLayers too
 	_add(world, Pings.new(), "Pings")
 	_add(world, Projectiles.new(), "Projectiles")
 	boss_abilities = BossAbilities.new()
@@ -94,6 +94,7 @@ func _ready() -> void:
 	boss_hud = _add(ui, BossHUD.new(), "BossHUD")
 	boss_hud.camera = overseer
 	boss_hud.visible = false
+	hero_hud.visible = false
 	crowning_ui = _add(ui, CrowningUI.new(), "Crowning")
 	shop_ui = _add(ui, ShopUI.new(), "Shop")
 	radial_menu = RadialMenu.new()
@@ -204,7 +205,8 @@ func _on_session_started(level_name: String, seed_value: int) -> void:
 			for d in level.prop_spawns():
 				prop_spawner.spawn(d)
 		if level is DungeonLevel and not monsters.has_node("ShopBeast"):
-			var sp := (level as DungeonLevel).spawn_point(0) + Vector3(0, 0, 3.0)
+			# off to the side, not right behind the Heroes where the camera sits
+			var sp := (level as DungeonLevel).spawn_point(0) + Vector3(3.0, 0, 1.0)
 			monster_spawner.spawn({"kind": "shop", "pos": sp, "name": "ShopBeast"})
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
@@ -247,6 +249,7 @@ func _on_session_ended() -> void:
 	hero_hud.fuzzy = null
 	_use_hero_view()
 	boss_sight.reset()
+	hero_hud.visible = false  # no hearts or stamina bar over the main menu
 	lobby.visible = true
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 

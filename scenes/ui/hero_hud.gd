@@ -24,11 +24,17 @@ var _gate_p := 0.0
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var card := PanelContainer.new()
+	card.name = "Status"
+	card.position = Vector2(20, 18)
+	card.add_theme_stylebox_override("panel", UiTheme.box(Color(0.08, 0.05, 0.12, 0.55), 14, Color(1, 1, 1, 0.08), 10))
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(card)
 	var box := VBoxContainer.new()
-	box.position = Vector2(24, 20)
-	add_child(box)
+	box.add_theme_constant_override("separation", 4)
+	card.add_child(box)
 	_hearts = Label.new()
 	_hearts.add_theme_font_size_override("font_size", 34)
 	_hearts.add_theme_color_override("font_color", Color(1, 0.35, 0.45))
@@ -146,6 +152,9 @@ func _process(delta: float) -> void:
 	_gizmo.text = "[F] %s x%d: %s" % [g.display_name, fuzzy.gizmo_uses, g.hint()] if g else ""
 	_update_hint()
 	_update_throne()
+	# empty lines would leave a gap in the status card
+	for l in [_state, _weapon, _gizmo, _boss_keys]:
+		(l as Label).visible = (l as Label).text != ""
 
 
 func _update_throne() -> void:

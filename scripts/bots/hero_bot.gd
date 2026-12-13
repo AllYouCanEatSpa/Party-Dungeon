@@ -81,6 +81,9 @@ func _physics_process(delta: float) -> void:
 			return
 	# 3. weapon lying around
 	for p in get_tree().get_nodes_in_group(Pickup.INTERACT_GROUP):
+		# the group also holds chests and the shop beast; only walk to actual pickups
+		if not p is Pickup:
+			continue
 		if ghost or (p is Pickup and (p as Pickup).kind == "gizmo" and f.gizmo_id != ""):
 			continue
 		if f.global_position.distance_to(p.global_position) < 4.0:

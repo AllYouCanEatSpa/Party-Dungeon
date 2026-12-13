@@ -39,7 +39,7 @@ func test_settings_values_and_audio() -> void:
 	cam.shake(1.0)
 	check_eq(cam._shake, 0.0, "screen shake off")
 	Settings.set_value("access", "text_scale", 1.5, false)
-	check_eq(UiTheme.make().default_font_size, 27, "bigger text")
+	check_near(tree.root.content_scale_factor, 1.5, 0.001, "bigger UI")
 	Settings.set_value("graphics", "fur", false, false)
 	check(not Fuzzy.fur_enabled)
 	Settings.reload()

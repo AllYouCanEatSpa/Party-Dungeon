@@ -108,7 +108,8 @@ func _apply(section: String, key: String) -> void:
 				else:
 					_restore_default(action)
 		["access", "text_scale"]:
-			UiTheme.make().default_font_size = roundi(18 * clampf(float(v), 0.75, 1.75))
+			# scales the whole UI (titles and HUD too, not just default-sized text)
+			get_tree().root.content_scale_factor = clampf(float(v), 0.75, 1.75)
 
 
 func _bus_volume(bus: String, linear: float) -> void:
