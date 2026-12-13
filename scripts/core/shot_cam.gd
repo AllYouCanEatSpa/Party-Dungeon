@@ -126,6 +126,17 @@ func _gallery(kinds: String) -> void:
 					e.freeze = true
 					e.set_physics_process(false)
 					items.append(e)
+			"heroes":
+				var cols := [Color(1.0, 0.55, 0.75), Color(0.4, 0.75, 1.0), Color(1.0, 0.8, 0.3), Color(0.55, 0.9, 0.5), Color(0.7, 0.5, 1.0), Color(0.95, 0.95, 0.95), Color(0.25, 0.25, 0.3)]
+				for k in 7:
+					var f: Fuzzy = GameMain.FUZZY_SCENE.instantiate()
+					f.owner_peer = 9000 + k
+					f.fur_color = cols[k]
+					f.cosmetics = {"pattern": k % 4, "eyes": k % 4, "hat": k}
+					f.display_name = ""
+					f.set_physics_process(false)
+					f.name = "Hero%d" % k
+					items.append(f)
 			"monsters":
 				for d in Tuning.monster_defs:
 					var m := Monster.new()
@@ -141,6 +152,7 @@ func _gallery(kinds: String) -> void:
 					var holder := Node3D.new()
 					var w := WeaponVisual.build(d)
 					w.position.y = 0.8
+					w.rotation.y = -PI / 2  # side on to the camera
 					holder.add_child(w)
 					items.append(holder)
 			"traps":
@@ -176,7 +188,7 @@ func _gallery(kinds: String) -> void:
 	for it in items:
 		stage.add_child(it)
 		it.position += Vector3(x, 0, 0)
-		if it is Monster or it is ShopBeast or it is Egg:
+		if it is Monster or it is ShopBeast or it is Egg or it is Fuzzy:
 			it.rotation.y = PI  # face the camera (+Z)
 			it.set_physics_process(false)
 		if it is Pickup:
