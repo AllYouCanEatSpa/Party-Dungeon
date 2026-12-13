@@ -59,7 +59,7 @@ func readiness() -> float:
 		Phase.READY:
 			return 1.0
 		Phase.COOLDOWN:
-			return 1.0 - timer / maxf(def.cooldown, 0.01)
+			return 1.0 - timer / maxf(def.cooldown * BossPerks.trap_cooldown_mult(Game.boss_perk), 0.01)
 	return 0.0
 
 
@@ -116,7 +116,7 @@ func _physics_process(delta: float) -> void:
 			_set_phase(Phase.ACTIVE, def.active_time)
 			_on_active()
 		Phase.ACTIVE:
-			_set_phase(Phase.COOLDOWN, def.cooldown)
+			_set_phase(Phase.COOLDOWN, def.cooldown * BossPerks.trap_cooldown_mult(Game.boss_perk))
 			_on_cooldown()
 		Phase.COOLDOWN:
 			_set_phase(Phase.READY, 0.0)

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="GizmoDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/gizmo_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "pogo"
+display_name = "Pogo"
+effect = 3
+uses = 3
+duration = 6.0
+radius = 1.8
+color = Color(0.4, 0.8, 1, 1)

@@ -178,6 +178,8 @@ func summary(winner: String, reason: String) -> Dictionary:
 		"generator": DungeonGenerator.VERSION,
 		"heroes": Game.hero_ids().size(),
 		"boss": Game.boss_id,
+		"perk": Game.boss_perk,
+		"theme": str(main.level.theme.get("id", "")) if main and main.level is DungeonLevel else "",
 		"duration": snappedf(_t, 0.1),
 		"doom_left": snappedf(Game.doom_left, 0.1),
 		"furthest_room": furthest_room,

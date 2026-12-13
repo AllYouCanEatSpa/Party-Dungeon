@@ -50,10 +50,10 @@ func _hero_infos() -> Array:
 		return out
 	for n in main.players.get_children():
 		var f := n as Fuzzy
-		if f.owner_peer == Game.boss_id or f.state == Fuzzy.State.GHOST:
+		if f.owner_peer == Game.boss_id or f.state == Fuzzy.State.GHOST or in_smoke(f.global_position):
 			continue
 		var h := Vector2(f.net_vel.x, f.net_vel.z).length()
-		out.append({"peer": f.owner_peer, "pos": f.global_position, "sprinting": h > f.stats.walk_speed + 0.5})
+		out.append({"peer": f.owner_peer, "pos": f.global_position, "sprinting": h > f.stats.walk_speed + 0.5 and f.hush_t <= 0.0})
 	return out
 
 
@@ -62,7 +62,7 @@ func _eyes() -> Array:
 	for n in get_tree().get_nodes_in_group(Trap.GROUP):
 		var t := n as Trap
 		if t.is_ready():
-			out.append({"pos": t.global_position, "radius": t.def.sight_radius})
+			out.append({"pos": t.global_position, "radius": t.def.sight_radius * BossPerks.trap_sight_mult(Game.boss_perk)})
 	for n in get_tree().get_nodes_in_group(EYES_GROUP):
 		if n.has_method("is_seeing") and n.is_seeing():
 			out.append({"pos": (n as Node3D).global_position, "radius": n.sight_radius})
@@ -137,7 +137,57 @@ func _make_marker(color: Color) -> MeshInstance3D:
 	return m
 
 
+# --- Smoke Puff: Heroes inside the cloud can't be seen at all -----------------------
+
+## Host: [pos, radius, time_left]
+var _smokes: Array = []
+
+
+func add_smoke(pos: Vector3, radius: float, duration: float) -> void:
+	if multiplayer.is_server():
+		_smokes.append([pos, radius, duration])
+		NetUtil.broadcast(self, &"_cl_smoke", [pos, radius, duration])
+
+
+func in_smoke(p: Vector3) -> bool:
+	for s in _smokes:
+		if p.distance_to(s[0]) <= s[1]:
+			return true
+	return false
+
+
+func _physics_process(delta: float) -> void:
+	for s in _smokes.duplicate():
+		s[2] -= delta
+		if s[2] <= 0.0:
+			_smokes.erase(s)
+
+
+@rpc("authority", "call_local", "reliable")
+func _cl_smoke(pos: Vector3, radius: float, duration: float) -> void:
+	var m := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = radius
+	sm.height = radius * 1.4
+	m.mesh = sm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.75, 0.75, 0.8, 0.55)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.material_override = mat
+	if main:
+		main.world.add_child(m)
+	else:
+		add_child(m)
+	m.global_position = pos + Vector3.UP * 0.6
+	var tw := m.create_tween()
+	tw.tween_interval(maxf(duration - 1.0, 0.0))
+	tw.tween_property(mat, "albedo_color:a", 0.0, 1.0)
+	tw.tween_callback(m.queue_free)
+
+
 func reset() -> void:
+	_smokes.clear()
 	visible_heroes.clear()
 	last_known.clear()
 	_noisy.clear()

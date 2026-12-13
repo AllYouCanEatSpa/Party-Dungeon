@@ -127,10 +127,82 @@ func _cl_fire(first: int, shooter_path: NodePath, weapon_id: String, origin: Vec
 		}
 
 
+# --- hostile spit (Spitter monsters) -------------------------------------------------
+
+## Host: a monster spits a glob at the Heroes. It hurts Fuzzies (not the Boss form),
+## passes through monsters and eggs, and a Hero's open Brolly blocks it from the front.
+func host_spit(monster: Node3D, origin: Vector3, vel: Vector3, damage: int, knockback: float) -> void:
+	var id := _next_id
+	_next_id += 1
+	NetUtil.broadcast(self, &"_cl_spit", [id, origin, vel, damage, knockback, monster.get_path() if monster else NodePath()])
+
+
+@rpc("authority", "call_local", "reliable")
+func _cl_spit(id: int, origin: Vector3, vel: Vector3, damage: int, knockback: float, source: NodePath) -> void:
+	_next_id = maxi(_next_id, id + 1)
+	var m := MeshInstance3D.new()
+	var s := SphereMesh.new()
+	s.radius = 0.16
+	s.height = 0.32
+	m.mesh = s
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.55, 0.95, 0.2)
+	mat.emission_enabled = true
+	mat.emission = Color(0.3, 0.7, 0.1)
+	m.material_override = mat
+	add_child(m)
+	m.global_position = origin
+	var src := get_node_or_null(source) if not source.is_empty() else null
+	_shots[id] = {"node": m, "vel": vel, "life": 2.5, "def": null, "hostile": true, "damage": damage,
+		"knockback": knockback, "shooter": weakref(src) if src else null, "peer": 0, "lock": null}
+
+
+func _move_spit(id: int, s: Dictionary, delta: float, host: bool) -> void:
+	var node := s.node as Node3D
+	var vel: Vector3 = s.vel
+	vel.y -= 6.0 * delta
+	s.vel = vel
+	var from := node.global_position
+	var to := from + vel * delta
+	s.life -= delta
+	if host:
+		var space := get_world_3d().direct_space_state
+		var q := PhysicsRayQueryParameters3D.create(from, to, 1)
+		var exclude: Array[RID] = []
+		for i in 6:
+			q.exclude = exclude
+			var hit := space.intersect_ray(q)
+			if hit.is_empty():
+				break
+			var c: Object = hit.collider
+			if c is Monster or c is Egg or c is ShopBeast or (c is Fuzzy and ((c as Fuzzy).is_boss_form or (c as Fuzzy).state == Fuzzy.State.GHOST)):
+				exclude.append((c as CollisionObject3D).get_rid())
+				continue
+			if c is Fuzzy:
+				var f := c as Fuzzy
+				var flat := Vector3(vel.x, 0, vel.z).normalized()
+				if f.brolly_blocks(flat):
+					Fx.puff(get_tree(), hit.position, Color(0.55, 0.95, 0.2))
+				else:
+					f.take_damage(s.damage, flat * s.knockback + Vector3.UP * 2.0, "spitter")
+			NetUtil.broadcast(self, &"_cl_end", [id, hit.position, false])
+			return
+		if s.life <= 0.0:
+			NetUtil.broadcast(self, &"_cl_end", [id, to, false])
+			return
+	elif s.life <= -0.5:
+		_remove(id)
+		return
+	node.global_position = to
+
+
 func _physics_process(delta: float) -> void:
 	var host := multiplayer.is_server()
 	for id in _shots.keys():
 		var s: Dictionary = _shots[id]
+		if s.get("hostile", false):
+			_move_spit(id, s, delta, host)
+			continue
 		var node := s.node as Node3D
 		var def: WeaponDef = s.def
 		var vel: Vector3 = s.vel

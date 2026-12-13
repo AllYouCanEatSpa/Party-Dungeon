@@ -10,6 +10,8 @@ extends Resource
 @export var hatch_time: float = 8.0
 @export var hits_to_smash: int = 1
 @export var size: float = 0.55
+## Coins that burst out when Heroes smash it (the Golden Egg)
+@export var smash_coins: int = 0
 @export var color: Color = Color(0.9, 0.85, 0.7)
 @export var spot_color: Color = Color(0.5, 0.3, 0.6)
 ## Boss sees Heroes within this radius of an unhatched egg

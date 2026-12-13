@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="TrapDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/trap_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "slime_spill"
+display_name = "Slime Spill"
+socket_kinds = PackedStringArray("floor")
+weight = 1.2
+script_path = "res://scenes/traps/slime_spill_trap.gd"
+telegraph_time = 0.7
+active_time = 5.0
+cooldown = 9.0
+damage = 0
+knockback = 0.0
+lift = 0.0
+sight_radius = 4.0
+icon_color = Color(0.45, 0.9, 0.25, 1)

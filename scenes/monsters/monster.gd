@@ -102,7 +102,12 @@ func _physics_process(delta: float) -> void:
 				state = State.IDLE
 			else:
 				var d := _flat_dist(target.global_position)
-				if d <= def.attack_range and _cooldown <= 0.0:
+				if def.ranged and d < def.keep_away:
+					_back_off(delta)
+				elif def.ranged and d <= def.attack_range and _cooldown > 0.0:
+					_brake(delta)
+					_face(target.global_position)
+				elif d <= def.attack_range and _cooldown <= 0.0:
 					state = State.ATTACK
 					_timer = def.attack_windup
 					_face(target.global_position)
@@ -111,7 +116,9 @@ func _physics_process(delta: float) -> void:
 		State.ATTACK:
 			_brake(delta)
 			if _timer <= 0.0:
-				if _target_ok(def.give_up_range) and _flat_dist(target.global_position) <= def.attack_range * 1.35:
+				if def.ranged and _target_ok(def.give_up_range):
+					_spit()
+				elif _target_ok(def.give_up_range) and _flat_dist(target.global_position) <= def.attack_range * 1.35:
 					var dir := (target.global_position - global_position)
 					dir.y = 0
 					target.take_damage(def.damage, dir.normalized() * def.knockback + Vector3.UP * def.lift, def.id)
@@ -129,6 +136,29 @@ func _physics_process(delta: float) -> void:
 	net_rot_y = rotation.y
 	if global_position.y < -30.0:
 		queue_free()
+
+
+## Host: lob a glob at the target, leading it a little.
+func _spit() -> void:
+	var p := Projectiles.find(get_tree())
+	if p == null or target == null:
+		return
+	var origin := global_position + Vector3.UP * def.height * 0.7
+	var aim := target.global_position + Vector3.UP * 0.5 + target.net_vel * 0.25
+	var to := aim - origin
+	var flat := Vector3(to.x, 0, to.z)
+	var t := flat.length() / def.spit_speed
+	var vel := flat.normalized() * def.spit_speed + Vector3.UP * (to.y / maxf(t, 0.05) + 3.0 * t)
+	p.host_spit(self, origin, vel, def.damage, def.knockback)
+
+
+func _back_off(delta: float) -> void:
+	var away := global_position - target.global_position
+	away.y = 0
+	var v := away.normalized() * def.speed * 0.8
+	velocity.x = move_toward(velocity.x, v.x, 20.0 * delta)
+	velocity.z = move_toward(velocity.z, v.z, 20.0 * delta)
+	_face(target.global_position)
 
 
 func _process(delta: float) -> void:

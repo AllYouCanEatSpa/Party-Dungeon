@@ -1,7 +1,7 @@
 class_name BossHUD
 extends Control
 ## The Overseer's HUD: trap overlay with cooldown rings, prep timer, controls, emotes.
-## Egg hotbar and perks arrive in later phases.
+## Egg hotbar, and the Boss Perk pick during Boss Prep (7 8 9).
 
 var camera: OverseerCamera
 var boss_eggs: BossEggs
@@ -33,6 +33,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	for i in Game.BOSS_EMOTES.size():
 		if event.is_action_pressed("boss_emote_%d" % (i + 1)):
 			Game.send_boss_emote(i)
+	if Game.state == &"BOSS_PREP" and Game.boss_perk == "":
+		for i in 3:
+			if event is InputEventKey and event.pressed and not event.echo and (event as InputEventKey).keycode == KEY_7 + i:
+				Game.pick_perk(i)
 	if boss_eggs:
 		for i in 6:
 			if event.is_action_pressed("egg_slot_%d" % (i + 1)) and i < boss_eggs.ids().size():
@@ -47,6 +51,15 @@ func _process(_delta: float) -> void:
 	match Game.state:
 		&"BOSS_PREP":
 			_info.text = "YOU ARE THE BOSS  ·  Heroes released in %d" % ceili(t)
+			if Game.boss_perk == "":
+				var lines: Array = []
+				var offer := BossPerks.offer(Game.session_seed)
+				for i in offer.size():
+					var p: Dictionary = BossPerks.ALL[offer[i]]
+					lines.append("[%d] %s: %s" % [7 + i, p.name, p.text])
+				_info.text += "\nPICK A PERK\n" + "\n".join(lines)
+			else:
+				_info.text += "\nPerk: " + BossPerks.ALL[Game.boss_perk].name
 		&"RUN":
 			_info.text = "RUIN THEIR DAY"
 		_:

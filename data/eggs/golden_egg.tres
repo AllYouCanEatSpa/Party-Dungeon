@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EggDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/egg_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "golden_egg"
+display_name = "Golden Egg"
+monster_id = "chonk"
+supply_share = 0.12
+hatch_time = 14.0
+hits_to_smash = 5
+size = 0.95
+smash_coins = 8
+color = Color(1, 0.82, 0.25, 1)
+spot_color = Color(1, 0.95, 0.6, 1)
+sight_radius = 4.0
+min_hero_distance = 3.0

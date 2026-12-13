@@ -138,6 +138,8 @@ func smash() -> void:
 	if not multiplayer.is_server() or is_queued_for_deletion():
 		return
 	Events.egg_smashed.emit(self)
+	if def.smash_coins > 0:
+		Pickup.drop_coins(get_tree(), global_position, def.smash_coins)
 	Fx.puff(get_tree(), global_position, def.color)
 	_release_holder()
 	queue_free()

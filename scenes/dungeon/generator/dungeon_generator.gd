@@ -8,7 +8,7 @@ extends RefCounted
 ##  - overlap tests are bounding-box math only
 ##  - bump VERSION whenever output for a given seed changes
 
-const VERSION := 3
+const VERSION := 4
 const MAX_ROOM_TRIES := 40
 const MAX_LAYOUT_TRIES := 30
 const OVERLAP_EPS := 0.05

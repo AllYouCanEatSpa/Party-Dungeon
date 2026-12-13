@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RoomDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/dungeon/rooms/gauntlet_b.tscn" id="1_8e4k4"]
+[ext_resource type="Script" path="res://scripts/resources/room_def.gd" id="2_6phm0"]
+
+[resource]
+script = ExtResource("2_6phm0")
+id = "gauntlet_b"
+scene = ExtResource("1_8e4k4")
+tags = PackedStringArray("gauntlet")
+weight = 1.2
+size_cells = Vector2i(2, 6)
+door_positions = PackedVector3Array(2, 0, -12, -2, 0, 12)
+door_dirs = PackedInt32Array(0, 2)
+socket_positions = PackedVector3Array(-2, 0, -10, -2, 0, -6, -2, 0, -2, -2, 0, 2, -2, 0, 6, -2, 0, 10, 2, 0, -10, 2, 0, -6, 2, 0, -2, 2, 0, 2, 2, 0, 6, 2, 0, 10, -3.5, 1, -10, 3.5, 1, -10, -3.5, 1, -6, 3.5, 1, -6, -3.5, 1, -2, 3.5, 1, -2, -3.5, 1, 2, 3.5, 1, 2, -3.5, 1, 6, 3.5, 1, 6, -3.5, 1, 10, 3.5, 1, 10)
+socket_kinds = PackedStringArray("floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall")
+socket_yaws = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1.5707964, 1.5707964, -1.5707964, 1.5707964, -1.5707964, 1.5707964, -1.5707964, 1.5707964, -1.5707964, 1.5707964, -1.5707964, 1.5707964)
+loot_positions = PackedVector3Array()
+chest_positions = PackedVector3Array(2.6, 0, -10.6)
+trap_budget = 5

@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="MonsterDef" format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/monster_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "chonk"
+display_name = "Chonk"
+hp = 14
+speed = 2.2
+radius = 0.95
+height = 2.0
+color = Color(0.95, 0.75, 0.25, 1)
+aggro_range = 9.0
+give_up_range = 16.0
+sight_radius = 5.0
+attack_range = 2.2
+attack_windup = 1.0
+attack_cooldown = 2.4
+damage = 2
+knockback = 15.0
+lift = 7.0
+ranged = false
+spit_speed = 11.0
+keep_away = 0.0
+stagger_time = 0.2
+knockback_taken_mult = 0.1
+coins_min = 8
+coins_max = 12

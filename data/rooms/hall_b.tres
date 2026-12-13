@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RoomDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/dungeon/rooms/hall_b.tscn" id="1_y2iw4"]
+[ext_resource type="Script" path="res://scripts/resources/room_def.gd" id="2_6vo5g"]
+
+[resource]
+script = ExtResource("2_6vo5g")
+id = "hall_b"
+scene = ExtResource("1_y2iw4")
+tags = PackedStringArray("hall")
+weight = 1.5
+size_cells = Vector2i(3, 4)
+door_positions = PackedVector3Array(0, 0, -8, 0, 0, 8, 6, 0, -2, -6, 0, 2)
+door_dirs = PackedInt32Array(0, 2, 1, 3)
+socket_positions = PackedVector3Array(-4, 0, -6, -4, 0, -2, -4, 0, 2, -4, 0, 6, 0, 0, -6, 0, 0, -2, 0, 0, 2, 0, 0, 6, 4, 0, -6, 4, 0, -2, 4, 0, 2, 4, 0, 6, -5.5, 1, -6, 5.5, 1, -6, -5.5, 1, -2, 5.5, 1, -2, -5.5, 1, 2, 5.5, 1, 2, -5.5, 1, 6, 5.5, 1, 6)
+socket_kinds = PackedStringArray("floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor", "floor", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall")
+socket_yaws = PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1.5707964, 1.5707964, -1.5707964, 1.5707964, -1.5707964, 1.5707964, -1.5707964, 1.5707964)
+loot_positions = PackedVector3Array()
+chest_positions = PackedVector3Array(4.6, 0, -6.6)
+trap_budget = 2

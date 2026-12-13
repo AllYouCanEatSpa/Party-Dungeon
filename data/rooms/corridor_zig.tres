@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RoomDef" format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/dungeon/rooms/corridor_zig.tscn" id="1_35s2n"]
+[ext_resource type="Script" path="res://scripts/resources/room_def.gd" id="2_ocr2m"]
+
+[resource]
+script = ExtResource("2_ocr2m")
+id = "corridor_zig"
+scene = ExtResource("1_35s2n")
+tags = PackedStringArray("corridor")
+weight = 2.0
+size_cells = Vector2i(2, 3)
+door_positions = PackedVector3Array(-2, 0, 6, 2, 0, -6)
+door_dirs = PackedInt32Array(2, 0)
+socket_positions = PackedVector3Array(-2, 0, -4, -2, 0, 0, -2, 0, 4, 2, 0, -4, 2, 0, 0, 2, 0, 4)
+socket_kinds = PackedStringArray("floor", "floor", "floor", "floor", "floor", "floor")
+socket_yaws = PackedFloat32Array(0, 0, 0, 0, 0, 0)
+loot_positions = PackedVector3Array()
+chest_positions = PackedVector3Array()
+trap_budget = 2

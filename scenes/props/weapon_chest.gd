@@ -8,6 +8,8 @@ const INTERACT_GROUP := &"interactables"
 
 var room_index := -1
 var opened := false
+## Puzzle vaults stay shut until their puzzle is solved
+var locked := false
 var _lid: MeshInstance3D
 
 
@@ -37,7 +39,7 @@ func _ready() -> void:
 
 ## Host: a Hero pressed grab at the chest.
 func interact(_f: Fuzzy) -> void:
-	if opened or not multiplayer.is_server():
+	if opened or locked or not multiplayer.is_server():
 		return
 	var weapon := pick_weapon(Tuning.weapon_defs, RandomNumberGenerator.new())
 	NetUtil.broadcast(self, &"_cl_open")

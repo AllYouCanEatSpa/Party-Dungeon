@@ -81,6 +81,28 @@ func _trap_defaults() -> Array:
 	door.sight_radius = 3.5
 	door.icon_color = Color(0.5, 0.4, 0.9)
 	out.append(door)
+	# Phase 9 traps: [id, name, kinds, weight, script, telegraph, active, cooldown, damage, knockback, lift, sight, color]
+	for t in [
+		["arrow_wall", "Arrow Wall", ["wall"], 2.0, "arrow_wall_trap", 0.8, 0.45, 6.0, 1, 7.0, 2.0, 5.0, Color(0.9, 0.75, 0.3)],
+		["slime_spill", "Slime Spill", ["floor"], 1.2, "slime_spill_trap", 0.7, 5.0, 9.0, 0, 0.0, 0.0, 4.0, Color(0.45, 0.9, 0.25)],
+		["bounce_pad", "Bounce Pad", ["floor"], 1.2, "bounce_pad_trap", 0.6, 0.25, 5.0, 0, 3.0, 17.0, 3.5, Color(0.3, 0.85, 0.5)],
+		["cage_drop", "Cage Drop", ["floor"], 1.0, "cage_drop_trap", 1.0, 6.0, 12.0, 0, 0.0, 0.0, 3.5, Color(0.6, 0.6, 0.7)],
+	]:
+		var d := TrapDef.new()
+		d.id = t[0]
+		d.display_name = t[1]
+		d.socket_kinds = PackedStringArray(t[2])
+		d.weight = t[3]
+		d.script_path = "res://scenes/traps/%s.gd" % t[4]
+		d.telegraph_time = t[5]
+		d.active_time = t[6]
+		d.cooldown = t[7]
+		d.damage = t[8]
+		d.knockback = t[9]
+		d.lift = t[10]
+		d.sight_radius = t[11]
+		d.icon_color = t[12]
+		out.append(d)
 	return out
 
 
@@ -105,6 +127,71 @@ func _phase5_defaults() -> Array:
 	brute_egg.size = 0.75
 	brute_egg.spot_color = Color(0.8, 0.35, 0.3)
 	out.append(["res://data/eggs/brute_egg.tres", brute_egg])
+	var spitter_egg := EggDef.new()
+	spitter_egg.id = "spitter_egg"
+	spitter_egg.display_name = "Spitter Egg"
+	spitter_egg.monster_id = "spitter"
+	spitter_egg.supply_share = 0.3
+	spitter_egg.hatch_time = 8.0
+	spitter_egg.hits_to_smash = 2
+	spitter_egg.size = 0.6
+	spitter_egg.color = Color(0.85, 0.9, 0.7)
+	spitter_egg.spot_color = Color(0.6, 0.95, 0.2)
+	out.append(["res://data/eggs/spitter_egg.tres", spitter_egg])
+	var golden := EggDef.new()
+	golden.id = "golden_egg"
+	golden.display_name = "Golden Egg"
+	golden.monster_id = "chonk"
+	golden.supply_share = 0.12
+	golden.hatch_time = 14.0
+	golden.hits_to_smash = 5
+	golden.size = 0.95
+	golden.color = Color(1.0, 0.82, 0.25)
+	golden.spot_color = Color(1.0, 0.95, 0.6)
+	golden.smash_coins = 8
+	golden.sight_radius = 4.0
+	out.append(["res://data/eggs/golden_egg.tres", golden])
+	var spitter := MonsterDef.new()
+	spitter.id = "spitter"
+	spitter.display_name = "Spitter"
+	spitter.hp = 2
+	spitter.speed = 3.6
+	spitter.radius = 0.32
+	spitter.height = 0.8
+	spitter.color = Color(0.6, 0.9, 0.3)
+	spitter.aggro_range = 11.0
+	spitter.give_up_range = 18.0
+	spitter.attack_range = 9.0
+	spitter.attack_windup = 0.6
+	spitter.attack_cooldown = 2.2
+	spitter.damage = 1
+	spitter.knockback = 4.0
+	spitter.ranged = true
+	spitter.spit_speed = 11.0
+	spitter.keep_away = 4.0
+	spitter.coins_min = 1
+	spitter.coins_max = 3
+	out.append(["res://data/monsters/spitter.tres", spitter])
+	var chonk := MonsterDef.new()
+	chonk.id = "chonk"
+	chonk.display_name = "Chonk"
+	chonk.hp = 14
+	chonk.speed = 2.2
+	chonk.radius = 0.95
+	chonk.height = 2.0
+	chonk.color = Color(0.95, 0.75, 0.25)
+	chonk.aggro_range = 9.0
+	chonk.attack_range = 2.2
+	chonk.attack_windup = 1.0
+	chonk.attack_cooldown = 2.4
+	chonk.damage = 2
+	chonk.knockback = 15.0
+	chonk.lift = 7.0
+	chonk.stagger_time = 0.2
+	chonk.knockback_taken_mult = 0.1
+	chonk.coins_min = 8
+	chonk.coins_max = 12
+	out.append(["res://data/monsters/chonk.tres", chonk])
 
 	var biter := MonsterDef.new()
 	biter.id = "biter"
@@ -214,6 +301,22 @@ func _phase5_defaults() -> Array:
 	lantern.radius = 18.0
 	lantern.color = Color(1.0, 0.85, 0.4)
 	out.append(["res://data/gizmos/lantern.tres", lantern])
+	# [id, name, effect, uses, duration, radius, color]
+	for g in [
+		["brolly", "Brolly", GizmoDef.Effect.BROLLY, 3, 6.0, 0.0, Color(0.95, 0.3, 0.4)],
+		["pogo", "Pogo", GizmoDef.Effect.POGO, 3, 6.0, 1.8, Color(0.4, 0.8, 1.0)],
+		["hush_hat", "Hush Hat", GizmoDef.Effect.HUSH, 2, 12.0, 0.0, Color(0.35, 0.3, 0.5)],
+		["smoke_puff", "Smoke Puff", GizmoDef.Effect.SMOKE, 2, 8.0, 3.2, Color(0.75, 0.75, 0.8)],
+	]:
+		var gd := GizmoDef.new()
+		gd.id = g[0]
+		gd.display_name = g[1]
+		gd.effect = g[2]
+		gd.uses = g[3]
+		gd.duration = g[4]
+		gd.radius = g[5]
+		gd.color = g[6]
+		out.append(["res://data/gizmos/%s.tres" % gd.id, gd])
 
 	var z1 := SpawnTable.new()
 	z1.zone = 1
@@ -223,8 +326,8 @@ func _phase5_defaults() -> Array:
 	out.append(["res://data/spawns/zone_1.tres", z1])
 	var z2 := SpawnTable.new()
 	z2.zone = 2
-	z2.monster_ids = ["biter", "brute"]
-	z2.weights = [3.0, 1.0]
+	z2.monster_ids = ["biter", "brute", "spitter"]
+	z2.weights = [3.0, 1.0, 1.5]
 	z2.interval = 12.0
 	out.append(["res://data/spawns/zone_2.tres", z2])
 	return out

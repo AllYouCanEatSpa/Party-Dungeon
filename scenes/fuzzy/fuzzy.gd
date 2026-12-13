@@ -71,6 +71,16 @@ var _last_shot_time := -100.0
 var _shot_tokens := 3.0
 var _weapon_rest := Vector3.ZERO
 var _hat: Node3D
+## Owner: slowed by slime
+var _slow_t := 0.0
+var _slow_mult := 1.0
+## Owner + everyone (visual): Brolly open / Pogo springs, seconds left
+var brolly_t := 0.0
+var pogo_t := 0.0
+var _pogo_mult := 1.8
+var _brolly_mesh: Node3D
+## Host: Hush Hat (seconds left): no noise, voice included
+var hush_t := 0.0
 ## Host: what last hurt this Fuzzy (for the match log)
 var last_damage_cause := ""
 var stamina: float = 0.0
@@ -106,7 +116,7 @@ func _ready() -> void:
 		stats = Tuning.fuzzy
 	if is_boss_form:
 		stats = stats.duplicate()
-		stats.hearts = Tuning.scaling.pick(Tuning.scaling.boss_health, Game.hero_ids().size())
+		stats.hearts = Tuning.scaling.pick(Tuning.scaling.boss_health, Game.hero_ids().size()) + BossPerks.extra_boss_hearts(Game.boss_perk)
 		stats.hurt_invuln_time = Game.rules.boss_hurt_invuln
 		stats.tumble_threshold = 999.0
 		stats.height *= Game.rules.boss_form_scale
@@ -245,6 +255,7 @@ func simulate(delta: float) -> void:
 
 
 func _tick_timers(delta: float) -> void:
+	_slow_t = maxf(_slow_t - delta, 0.0)
 	_invuln = maxf(_invuln - delta, 0.0)
 	_heal_cd = maxf(_heal_cd - delta, 0.0)
 	_bonk_cd = maxf(_bonk_cd - delta, 0.0)
@@ -277,6 +288,8 @@ func _ground_speed() -> float:
 			exhausted = false
 	if held:
 		speed *= stats.carry_speed_mult
+	if _slow_t > 0.0:
+		speed *= _slow_mult
 	return speed
 
 
@@ -302,7 +315,7 @@ func _locomotion(delta: float, speed: float, can_jump: bool = true) -> void:
 	if input.consume_jump():
 		_jump_buffer = stats.jump_buffer_time
 	if can_jump and _jump_buffer > 0.0 and _coyote > 0.0:
-		velocity.y = stats.jump_velocity
+		velocity.y = stats.jump_velocity * (_pogo_mult if pogo_t > 0.0 else 1.0) * (0.6 if _slow_t > 0.0 else 1.0)
 		_jump_buffer = 0.0
 		_coyote = 0.0
 		_squash = -0.6
@@ -312,6 +325,8 @@ func _locomotion(delta: float, speed: float, can_jump: bool = true) -> void:
 func _apply_gravity(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y -= stats.gravity * delta
+		if brolly_t > 0.0 and velocity.y < -2.5:
+			velocity.y = -2.5  # the Brolly floats you down
 
 
 func _handle_actions() -> void:
@@ -698,7 +713,7 @@ func make_noise(loudness: float) -> void:
 
 @rpc("any_peer", "unreliable")
 func _srv_noise(loudness: float) -> void:
-	if multiplayer.is_server() and _sender_owns_me():
+	if multiplayer.is_server() and _sender_owns_me() and hush_t <= 0.0:
 		Events.fuzzy_noise.emit(self, clampf(loudness, 0.0, 1.0))
 
 
@@ -931,6 +946,64 @@ func _apply_ghost_look(on: bool) -> void:
 
 # --- Gizmos -------------------------------------------------------------------------
 
+## Everyone: a movement Gizmo kicks in (Brolly open, Pogo springs on).
+@rpc("authority", "call_local", "reliable")
+func _cl_buff(effect: int, duration: float, amount: float) -> void:
+	match effect:
+		GizmoDef.Effect.BROLLY:
+			brolly_t = duration
+			_show_brolly(true)
+		GizmoDef.Effect.POGO:
+			pogo_t = duration
+			_pogo_mult = amount if amount > 1.0 else 1.8
+
+
+## Host: an open Brolly stops spit coming at the front of this Fuzzy.
+func brolly_blocks(shot_dir: Vector3) -> bool:
+	return brolly_t > 0.0 and shot_dir.dot(forward()) < -0.2
+
+
+## Host: slime and similar. The owner moves, so it applies the slow.
+func apply_slow(mult: float, seconds: float) -> void:
+	if not multiplayer.is_server():
+		return
+	if is_multiplayer_authority():
+		_own_slow(mult, seconds)
+	elif Net.is_online():
+		_own_slow.rpc_id(owner_peer, mult, seconds)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _own_slow(mult: float, seconds: float) -> void:
+	if multiplayer.get_remote_sender_id() not in [0, 1]:
+		return
+	_slow_mult = mult
+	_slow_t = maxf(_slow_t, seconds)
+
+
+func is_slowed() -> bool:
+	return _slow_t > 0.0
+
+
+func _show_brolly(on: bool) -> void:
+	if on and _brolly_mesh == null and visual:
+		_brolly_mesh = Node3D.new()
+		var canopy := MeshInstance3D.new()
+		var c := SphereMesh.new()
+		c.radius = 0.75
+		c.height = 0.5
+		c.is_hemisphere = true
+		canopy.mesh = c
+		canopy.material_override = GrayBox.material(Color(0.95, 0.3, 0.4))
+		canopy.position = Vector3(0, stats.height * 0.5 + 0.45, -0.25)
+		canopy.rotation.x = -0.35
+		_brolly_mesh.add_child(canopy)
+		visual.add_child(_brolly_mesh)
+	elif not on and _brolly_mesh:
+		_brolly_mesh.queue_free()
+		_brolly_mesh = null
+
+
 ## Host: give this Fuzzy a Gizmo from the rack.
 func equip_gizmo(id: String) -> void:
 	var def := Tuning.gizmo_def(id)
@@ -963,6 +1036,18 @@ func _srv_use_gizmo() -> void:
 				used = true
 		GizmoDef.Effect.LANTERN:
 			Pings.lantern(get_tree(), global_position, def.radius, def.duration)
+			used = true
+		GizmoDef.Effect.BROLLY, GizmoDef.Effect.POGO:
+			NetUtil.broadcast(self, &"_cl_buff", [def.effect, def.duration, def.radius])
+			used = true
+		GizmoDef.Effect.HUSH:
+			hush_t = def.duration
+			Fx.puff(get_tree(), global_position + Vector3.UP * 1.4, def.color)
+			used = true
+		GizmoDef.Effect.SMOKE:
+			var main := GameMain.find(get_tree())
+			if main:
+				main.boss_sight.add_smoke(global_position, def.radius, def.duration)
 			used = true
 	if used:
 		gizmo_uses -= 1
@@ -1081,6 +1166,12 @@ func _add_googly_eye(pos: Vector3) -> MeshInstance3D:
 
 
 func _process(delta: float) -> void:
+	if brolly_t > 0.0:
+		brolly_t -= delta
+		if brolly_t <= 0.0:
+			_show_brolly(false)
+	pogo_t = maxf(pogo_t - delta, 0.0)
+	hush_t = maxf(hush_t - delta, 0.0)
 	if _emote_t > 0.0:
 		_emote_t -= delta
 		_emote_label.modulate.a = clampf(_emote_t * 2.0, 0.0, 1.0)

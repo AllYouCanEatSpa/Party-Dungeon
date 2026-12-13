@@ -38,6 +38,8 @@ var party_points: Dictionary = {}
 var doom_left := 0.0
 ## The last match result (RESULTS): winner, reason, awards, points
 var last_result: Dictionary = {}
+## The Boss's perk this match ("" until picked)
+var boss_perk := ""
 var volunteers: Dictionary = {}
 ## Host: a peer that launched with --boss (testing) is crowned next match
 var forced_boss_peer := 0
@@ -52,7 +54,7 @@ var _doom_override := -1
 func doom_seconds() -> float:
 	if _doom_override > 0:
 		return float(_doom_override)
-	return float(Tuning.scaling.pick(Tuning.scaling.doom_clock_seconds, hero_ids().size()))
+	return float(Tuning.scaling.pick(Tuning.scaling.doom_clock_seconds, hero_ids().size())) + BossPerks.extra_doom(boss_perk)
 
 
 ## Host: the match is over. winner is "heroes" or "boss".
@@ -195,6 +197,10 @@ func _cl_transition(state_name: StringName, d: Dictionary) -> void:
 		peer_layout_hashes = {}
 	if d.has("boss"):
 		boss_id = d.boss
+	if state_name in [&"CROWNING", &"LOBBY", &"SANDBOX"]:
+		boss_perk = ""
+	if d.has("perk"):
+		boss_perk = d.perk
 	if d.has("doom"):
 		doom_left = d.doom
 	if d.has("points"):
@@ -216,7 +222,7 @@ func _make_state(state_name: StringName) -> MatchState:
 func _on_player_registered(id: int) -> void:
 	# Late joiner: bring them into the running session as it stands.
 	if multiplayer.is_server() and in_session() and id != 1:
-		_cl_transition.rpc_id(id, state, {"level": level, "seed": session_seed, "boss": boss_id, "doom": doom_left})
+		_cl_transition.rpc_id(id, state, {"level": level, "seed": session_seed, "boss": boss_id, "doom": doom_left, "perk": boss_perk})
 
 
 # --- volunteering and cheats -------------------------------------------------------
@@ -317,6 +323,58 @@ func _srv_boss_emote(i: int) -> void:
 @rpc("authority", "call_local", "reliable")
 func _cl_boss_emote(i: int) -> void:
 	Events.boss_emote.emit(i)
+
+
+# --- Boss Perks --------------------------------------------------------------------
+
+## Boss client: pick perk 0, 1 or 2 from the offer (Boss Prep only).
+func pick_perk(i: int) -> void:
+	if local_is_boss():
+		Net.send(1, self, &"_srv_pick_perk", [i])
+
+
+@rpc("any_peer", "reliable")
+func _srv_pick_perk(i: int) -> void:
+	if not multiplayer.is_server():
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if sender == 0:
+		sender = 1
+	server_pick_perk(sender, i)
+
+
+## Host. Returns the perk id, or "" if not allowed.
+func server_pick_perk(sender: int, i: int) -> String:
+	var offer := BossPerks.offer(session_seed)
+	if not is_boss(sender) or state != &"BOSS_PREP" or boss_perk != "" or i < 0 or i >= offer.size():
+		return ""
+	_apply_perk(offer[i])
+	return offer[i]
+
+
+## Host: lock in a perk and tell everyone.
+func _apply_perk(id: String) -> void:
+	var main := GameMain.find(get_tree())
+	if main:
+		var extra := BossPerks.extra_eggs(id)
+		for egg in extra:
+			main.boss_eggs.supply[egg] = main.boss_eggs.supply.get(egg, 0) + extra[egg]
+		if not extra.is_empty():
+			main.boss_eggs._push_supply()
+	NetUtil.broadcast(self, &"_cl_perk", [id])
+
+
+@rpc("authority", "call_local", "reliable")
+func _cl_perk(id: String) -> void:
+	boss_perk = id
+	Events.boss_perk_chosen.emit(id)
+
+
+## Host, start of the Run: a Boss who didn't choose gets a random one.
+func ensure_perk() -> void:
+	if multiplayer.is_server() and boss_perk == "" and boss_id != 0:
+		var offer := BossPerks.offer(session_seed)
+		_apply_perk(offer[posmod(hash("pick:%d" % session_seed), offer.size())])
 
 
 # --- Coins (spent at the Wandering Shop) ---------------------------------------------

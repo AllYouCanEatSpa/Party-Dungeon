@@ -19,6 +19,18 @@ const SPECS := [
 	{"id": "gauntlet", "tags": ["gauntlet"], "weight": 1.5, "cells": Vector2i(2, 5), "doors": [["N", 1], ["S", 0]], "budget": 4, "wall_sockets": true, "chest": "corner", "color": Color(0.6, 0.5, 0.5)},
 	{"id": "puzzle_room", "tags": ["puzzle"], "weight": 1.0, "cells": Vector2i(3, 3), "doors": [["N", 1], ["S", 1]], "budget": 1, "features": ["puzzle"], "chest": "corner", "color": Color(0.5, 0.55, 0.65)},
 	{"id": "treasure_nook", "tags": ["nook"], "weight": 1.0, "cells": Vector2i(2, 2), "doors": [["S", 0]], "budget": 1, "features": ["loot"], "chest": "back", "color": Color(0.7, 0.62, 0.4)},
+	# Phase 9 variants (3+ per combat room type)
+	{"id": "corridor_zig", "tags": ["corridor"], "weight": 2.0, "cells": Vector2i(2, 3), "doors": [["S", 0], ["N", 1]], "budget": 2, "features": ["crates"]},
+	{"id": "hall_b", "tags": ["hall"], "weight": 1.5, "cells": Vector2i(3, 4), "doors": [["N", 1], ["S", 1], ["E", 1], ["W", 2]], "budget": 2, "features": ["pillars_diag"], "wall_sockets": true, "chest": "corner"},
+	{"id": "hall_c", "tags": ["hall"], "weight": 1.5, "cells": Vector2i(4, 3), "doors": [["N", 2], ["S", 1], ["E", 1], ["W", 1]], "budget": 3, "features": ["crates"], "wall_sockets": true, "chest": "corner"},
+	{"id": "junction_b", "tags": ["junction"], "weight": 1.2, "cells": Vector2i(3, 3), "doors": [["N", 1], ["E", 1], ["S", 1], ["W", 1]], "budget": 2, "features": ["crates"], "chest": "corner"},
+	{"id": "junction_c", "tags": ["junction"], "weight": 1.0, "cells": Vector2i(4, 4), "doors": [["N", 1], ["E", 2], ["S", 2], ["W", 1]], "budget": 2, "features": ["pillars_diag"], "chest": "corner"},
+	{"id": "gauntlet_b", "tags": ["gauntlet"], "weight": 1.2, "cells": Vector2i(2, 6), "doors": [["N", 1], ["S", 0]], "budget": 5, "wall_sockets": true, "features": ["crates"], "chest": "corner", "color": Color(0.6, 0.5, 0.5)},
+	{"id": "gauntlet_c", "tags": ["gauntlet"], "weight": 1.0, "cells": Vector2i(3, 5), "doors": [["N", 1], ["S", 1]], "budget": 4, "wall_sockets": true, "features": ["pillars"], "chest": "corner", "color": Color(0.6, 0.5, 0.5)},
+	{"id": "puzzle_room_b", "tags": ["puzzle"], "weight": 1.0, "cells": Vector2i(3, 4), "doors": [["N", 1], ["S", 1]], "budget": 1, "features": ["puzzle"], "color": Color(0.5, 0.55, 0.65)},
+	{"id": "puzzle_room_c", "tags": ["puzzle"], "weight": 1.0, "cells": Vector2i(4, 3), "doors": [["N", 2], ["S", 1]], "budget": 1, "features": ["puzzle"], "color": Color(0.5, 0.55, 0.65)},
+	{"id": "treasure_nook_b", "tags": ["nook"], "weight": 1.0, "cells": Vector2i(3, 2), "doors": [["S", 1]], "budget": 1, "features": ["loot"], "chest": "back", "color": Color(0.7, 0.62, 0.4)},
+	{"id": "treasure_nook_c", "tags": ["nook"], "weight": 1.0, "cells": Vector2i(2, 3), "doors": [["S", 0]], "budget": 2, "features": ["loot", "crates"], "chest": "back", "color": Color(0.7, 0.62, 0.4)},
 	{"id": "campfire", "tags": ["campfire"], "cells": Vector2i(3, 3), "doors": [["N", 1], ["S", 1]], "budget": 0, "floor_sockets": false, "features": ["campfire"], "chest": "corner", "color": Color(0.6, 0.5, 0.4)},
 	{"id": "throne_gate", "tags": ["throne_gate"], "cells": Vector2i(3, 2), "doors": [["N", 1], ["S", 1]], "budget": 1, "features": ["gate"], "color": Color(0.45, 0.4, 0.5)},
 	{"id": "throne_room", "tags": ["throne"], "cells": Vector2i(5, 5), "doors": [["S", 2]], "budget": 0, "floor_sockets": false, "features": ["throne"], "color": Color(0.5, 0.42, 0.55)},
@@ -184,6 +196,26 @@ static func _features(room: Node3D, geo: Node3D, s: Dictionary) -> void:
 	if feats.has("pillars"):
 		for x in [-1.0, 1.0]:
 			_box(room, geo, "Pillar%d" % int(x), Vector3(0.9, WALL_H, 0.9), Vector3(x * cells.x * CELL * 0.2, WALL_H / 2, 0), GrayBox.WALL)
+	if feats.has("pillars_diag"):
+		var k := 0
+		for x in [-1.0, 1.0]:
+			for z in [-1.0, 1.0]:
+				_box(room, geo, "PillarD%d" % k, Vector3(0.8, WALL_H, 0.8), Vector3(x * cells.x * CELL * 0.25, WALL_H / 2, z * cells.y * CELL * 0.25), GrayBox.WALL)
+				k += 1
+	if feats.has("crates"):
+		# low cover you can hop over (stays off the middle so paths stay open)
+		var spots := [Vector2(-0.3, -0.2), Vector2(0.3, 0.15), Vector2(-0.25, 0.3), Vector2(0.3, -0.3), Vector2(-0.3, 0.05)]
+		var k := 0
+		for sp in spots:
+			var p := Vector3(sp.x * cells.x * CELL, 0, sp.y * cells.y * CELL)
+			var blocked := false
+			for door in s.doors:
+				if door_local(cells, door[0], door[1]).distance_to(p) < 3.6:
+					blocked = true  # keep doorways clear for walking and the navmesh
+			if blocked or k >= 3:
+				continue
+			_box(room, geo, "Cover%d" % k, Vector3(1.1, 0.9, 1.1), Vector3(sp.x * cells.x * CELL, 0.45, sp.y * cells.y * CELL), Color(0.5, 0.4, 0.3))
+			k += 1
 	if feats.has("spawns"):
 		var spawns := _child(room, room, Node3D.new(), "Spawns")
 		for k in 6:
@@ -215,7 +247,6 @@ static func _features(room: Node3D, geo: Node3D, s: Dictionary) -> void:
 		var m := Marker3D.new()
 		m.position = Vector3(0, 0, 0)
 		_child(room, room, m, "Puzzle")
-		_box(room, geo, "Plate", Vector3(1.6, 0.1, 1.6), Vector3(0, 0.05, 1.5), Color(0.4, 0.6, 0.8))
 
 
 static func _wall_side(room: Node3D, geo: Node3D, side: String, cells: Vector2i, door_cells: Array) -> void:

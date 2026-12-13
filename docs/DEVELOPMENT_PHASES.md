@@ -331,6 +331,8 @@ Built between Phase 6 and Phase 7.
 
 **Done when:** Boss win rate lands between 40% and 55% at every player count, and nobody can name a "solved" strategy.
 
+**Built (PR 11):** all of the above. Rooms have 3 variants per type (22 room defs). The second (and third) theme is a seeded recolour. Win-rate tuning needs real match logs: play matches, then run `tools/analyze_logs.gd` and adjust `data/scaling.tres`.
+
 ### Phase 10 — Art, Audio and Juice · L
 
 **Goal:** it looks and sounds as cute as it plays.
